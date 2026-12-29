@@ -1,4 +1,4 @@
-/* Disney Together - Ver.4: adventure planner and birthday diary. Existing Supabase schema; no migration required. */
+/* Disney Together - Ver.5: visual redesign, sparkles and navigation. Existing Supabase schema; no migration required. */
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -244,7 +244,7 @@ function renderMap(){
 }
 function focusItem(item){
  const p=effectivePark(item);if(p!==park)choosePark(p);
- focusId=item.id;focusArea=null;renderMap();mapPanel.scrollIntoView({behavior:"smooth",block:"start"});
+ focusId=item.id;focusArea=null;showDesignView("map",false);renderMap();mapPanel.scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("mapReset").onclick=()=>{focusId=null;focusArea=null;renderMap();};
 function render(){
@@ -267,6 +267,7 @@ function render(){
  });
  renderMap();
  renderNext();
+ updateDesignHome();
 }
 // Adventure diary: isolated additive data, member-only visibility via the companion SQL.
 const ADVENTURE_TABLE="disney_adventure_entries";
@@ -369,7 +370,7 @@ function renderBirthday(){
  birthdayBtn.hidden=isBirthday&&!birthdayDismissed;
 }
 $("birthdayClose").onclick=()=>{birthdayPreview=false;birthdayDismissed=true;renderBirthday();};
-birthdayBtn.onclick=()=>{birthdayPreview=true;renderBirthday();birthdayPanel.scrollIntoView({behavior:"smooth",block:"start"});};
+birthdayBtn.onclick=()=>{showDesignView("home",false);birthdayPreview=true;renderBirthday();birthdayPanel.scrollIntoView({behavior:"smooth",block:"start"});};
 function hasMatchTime(d,t){return new Date(d+"T"+timeText(t)+":00+09:00").getTime();}
 function sortedPlans(rows,day){return rows.filter(x=>x.kind==="plan"&&x.entry_date===day).sort((a,b)=>timeText(a.start_time).localeCompare(timeText(b.start_time))||String(a.title).localeCompare(String(b.title)));}
 function nextAppointment(rows,day,p,now=Date.now()){
@@ -410,7 +411,7 @@ function renderNext(){
   });box.append(group);
  }
 }
-$("nextArea").onchange=()=>{nextArea=$("nextArea").value;renderNext();};$("nextMap").onclick=()=>mapPanel.scrollIntoView({behavior:"smooth",block:"start"});
+$("nextArea").onchange=()=>{nextArea=$("nextArea").value;renderNext();};$("nextMap").onclick=()=>{showDesignView("map",false);mapPanel.scrollIntoView({behavior:"smooth",block:"start"});};
 function setAdventureDay(d){if(!d)return;adventureDay=d;$("planDay").value=d;for(let i=0;i<2;i++)$("tripDay"+(i+1)).classList.toggle("active",d===TRIP_DAYS[i]);renderPlan();renderNext();}
 $("tripDay1").onclick=()=>setAdventureDay(TRIP_DAYS[0]);$("tripDay2").onclick=()=>setAdventureDay(TRIP_DAYS[1]);$("planDay").onchange=()=>setAdventureDay($("planDay").value);
 function openPlan(row){
@@ -440,7 +441,8 @@ function linkedOptions(current){
  for(const title of titles){const option=el("option","",title);option.value=title;select.append(option);}select.value=current||"";
 }
 function openMemory(row=null,item=null){
- if(!adventureAvailable)return;
+ if(!adventureAvailable){designToast("共有アルバムを読み込めません。");return;}
+ showDesignView("album",false);
  memoryEdit=row?.id||null;$("memoryTitle").value=row?.title||item?.name||"";$("memoryDate").value=row?.entry_date||(TRIP_DAYS.includes(japanNow().date)?japanNow().date:adventureDay);$("memoryPark").value=row?.park||(item?effectivePark(item):park);linkedOptions(row?.linked_item||item?.name||"");$("memoryNote").value=row?.note||"";$("memoryPhoto").value="";$("removePhoto").checked=false;$("removePhotoLabel").hidden=!row?.has_photo;$("memoryMessage").textContent="";$("memoryForm").hidden=false;albumPanel.scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("memoryAdd").onclick=()=>openMemory();$("memoryCancel").onclick=()=>{$("memoryForm").hidden=true;memoryEdit=null;$("memoryPhoto").value="";};
@@ -534,12 +536,250 @@ async function loadAdventure(){
   const next=data||[],changed=!adventureAvailable||JSON.stringify(next)!==JSON.stringify(adventureRows);
   adventureRows=next;adventureAvailable=true;adventureError="";
   const active=new Set(next.filter(x=>x.has_photo).map(x=>x.id+":"+x.updated_at));for(const key of photos.keys())if(!active.has(key))photos.delete(key);
-  if(changed)renderExtra();else{renderBirthday();renderNext();}
- }catch(e){if(scope===adventureScope&&seq===adventureSeq){adventureAvailable=false;adventureError="追加機能を読み込めません。SupabaseでVer.4のSQLを実行済みか確認してね。 ("+String(e.message||e)+")";adventureRows=[];photos.clear();closePhoto();renderExtra();}}finally{if(scope===adventureScope&&seq===adventureSeq)adventureBusy=false;}
+  if(changed)renderExtra();else{renderBirthday();renderNext();}updateDesignHome();
+ }catch(e){if(scope===adventureScope&&seq===adventureSeq){adventureAvailable=false;adventureError="追加機能を読み込めません。SupabaseでVer.4のSQLを実行済みか確認してね。 ("+String(e.message||e)+")";adventureRows=[];photos.clear();closePhoto();renderExtra();updateDesignHome();}}finally{if(scope===adventureScope&&seq===adventureSeq)adventureBusy=false;}
 }
 setAdventureDay(adventureDay);renderExtra();
 
-function setStatus(error,prefix=""){msg("roomMessage",prefix+String(error?.message||error||"")); }
+// Visual layer only: all data, authentication and reservation logic remains in v4.
+const designCSS=el("style");
+designCSS.textContent=`
+:root{--magic-ink:#23304b;--magic-muted:#697386;--magic-navy:#192947;--magic-plum:#533457;--magic-rose:#a44b69;--magic-gold:#d0a565;--magic-paper:#fffdf8;--magic-line:#e9dfd0;--magic-shadow:0 7px 22px rgba(47,34,65,.06)}
+*{box-sizing:border-box}
+html{background:#f7f3ed;scroll-behavior:auto}
+body{margin:0!important;max-width:none!important;background:radial-gradient(ellipse at 100% 15%,#f5e5e4 0,transparent 32%),radial-gradient(ellipse at 0% 45%,#e9edf5 0,transparent 42%),#f8f5f0!important;color:var(--magic-ink)!important;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif!important;font-size:15px!important;line-height:1.6!important;padding:0!important;min-height:100vh;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+body:has(#planner:not([hidden])){padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))!important}
+main{width:min(760px,100%)!important;max-width:none!important;margin:0 auto!important;padding:0 14px 20px!important}
+header.hero.magic-hero{position:relative;isolation:isolate;overflow:hidden;text-align:left!important;padding:25px 24px 34px!important;margin:0 auto 14px!important;max-width:760px;border-radius:0 0 30px 30px!important;min-height:206px;background:radial-gradient(ellipse at 84% 20%,#ad789a55,transparent 42%),radial-gradient(ellipse at 72% 93%,#d2918c55,transparent 38%),linear-gradient(128deg,#152847 0%,#263557 47%,#5a345d 100%)!important;color:#fff9f0!important;box-shadow:0 10px 32px #2d274830!important}
+.magic-hero:before{content:"";position:absolute;z-index:-1;inset:10px;border:1px solid #f4d4a04f;border-radius:0 0 23px 23px;pointer-events:none}
+.magic-hero:after{content:"";position:absolute;z-index:-2;inset:0;background:radial-gradient(ellipse at 75% 90%,#fbc4a92b,transparent 30%);pointer-events:none}
+.magic-hero .magic-brand{position:relative;z-index:3;max-width:75%;padding:14px 0 3px}
+.magic-hero .hero-title{font-family:Georgia,"Times New Roman",serif!important;font-size:clamp(30px,8vw,48px)!important;line-height:1.03!important;letter-spacing:-.6px!important;font-weight:400!important;color:#ffedc8!important;text-shadow:0 2px 14px #c894595e;margin:0!important}
+.magic-hero .hero-title span{display:block;color:#fff7ed!important;font-style:italic;letter-spacing:.3px;font-weight:400;margin-top:1px}
+.magic-hero .magic-subtitle{font-size:11px!important;color:#f4e6d6!important;line-height:1.7!important;margin:14px 0 0!important;letter-spacing:.05em}
+.magic-hero .magic-trip{display:inline-flex;align-items:center;gap:5px;margin-top:16px;color:#ffe0a1;background:#171c394d;border:1px solid #e8c8936b;padding:4px 10px;border-radius:40px;font-size:11px;font-weight:650;line-height:1.5}
+.magic-sky{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.magic-star{position:absolute;left:var(--left);top:var(--top);color:#ffe6b0;font-size:var(--star-size);line-height:1;opacity:var(--alpha);text-shadow:0 0 10px #ffe193bd;animation:magic-wake 1.4s var(--delay) both,magic-glimmer 3.1s calc(1.4s + var(--delay)) 2 alternate}
+@keyframes magic-glimmer{from{opacity:var(--alpha)}to{opacity:.92}}
+@keyframes magic-wake{0%{opacity:0;transform:scale(.3)}55%{opacity:.95;transform:scale(1.18)}100%{opacity:var(--alpha);transform:scale(1)}}
+.magic-shoot{position:absolute;left:55%;top:13%;height:1px;width:88px;background:linear-gradient(90deg,transparent,#fff1cf);transform:rotate(-28deg);opacity:.75;filter:drop-shadow(0 0 3px #ffdfa0);transform-origin:right center;animation:shoot-in 1.15s .2s both}
+@keyframes shoot-in{0%{opacity:0;transform:translate(-35px,22px) rotate(-28deg) scaleX(.2)}55%{opacity:.9}100%{opacity:.55;transform:translate(0,0) rotate(-28deg) scaleX(1)}}
+.magic-moon{position:absolute;top:19px;right:43px;width:49px;height:49px;border-radius:50%;box-shadow:-9px 5px 0 0 #edce8e75;transform:rotate(-28deg);opacity:.65}
+.magic-palace{position:absolute;right:17px;bottom:19px;width:142px;height:134px;z-index:1;filter:drop-shadow(0 0 13px #ffdb9d57);opacity:.95}
+.palace-base{position:absolute;bottom:0;left:2px;right:2px;height:45px;border-radius:4px 4px 0 0;background:linear-gradient(145deg,#dab386,#996c80);border:1px solid #f3d7a58c}
+.palace-base:after{content:"";position:absolute;bottom:0;left:calc(50% - 11px);width:22px;height:28px;border-radius:15px 15px 0 0;background:#253049;box-shadow:inset 0 0 9px #eca87654}
+.palace-tower{position:absolute;bottom:22px;width:32px;height:70px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#d4a982,#a17687);border:1px solid #f3d7a58c}
+.palace-tower:before{content:"";position:absolute;top:-23px;left:-5px;width:40px;height:27px;clip-path:polygon(50% 0,100% 100%,0 100%);background:linear-gradient(120deg,#edc997,#b78a8e)}
+.palace-tower:after{content:"";position:absolute;left:12px;top:17px;width:7px;height:14px;border-radius:8px 8px 1px 1px;background:#fff0b2;box-shadow:0 0 8px #f9db9dba}
+.palace-left{left:10px;height:66px;bottom:15px}
+.palace-right{right:10px;height:72px;bottom:17px}
+.palace-center{left:50px;width:42px;height:85px;bottom:25px}
+.palace-center:before{width:50px;left:-5px;height:29px;top:-26px;background:linear-gradient(120deg,#eac8a4,#b78a8e)}
+.palace-center:after{left:17px}
+.palace-spire{position:absolute;bottom:134px;left:69px;width:3px;height:10px;background:#eacf9c;border-radius:2px}
+.magic-hero.magic-compact{min-height:80px!important;padding:12px 21px 15px!important;border-radius:0 0 20px 20px!important;margin-bottom:9px!important;box-shadow:0 5px 16px #2d274820!important}
+.magic-compact .magic-brand{padding:0;max-width:90%}
+.magic-compact .hero-title{font-size:26px!important;line-height:1.1!important}
+.magic-compact .hero-title span{display:inline;margin-left:5px;font-size:23px}
+.magic-compact .magic-trip{margin-top:2px;font-size:10px;padding:2px 7px}
+.magic-compact .magic-subtitle,.magic-compact .magic-palace,.magic-compact .magic-moon,.magic-compact .magic-shoot{display:none}
+.panel,section.panel{background:var(--magic-paper)!important;border:1px solid var(--magic-line)!important;border-radius:17px!important;padding:16px!important;margin:11px 0!important;box-shadow:var(--magic-shadow)!important;color:var(--magic-ink)!important;min-width:0;overflow-wrap:anywhere}
+h1,h2,h3{font-weight:700!important}
+.panel h2{font-size:17px!important;line-height:1.4!important;letter-spacing:.005em!important;color:var(--magic-ink)!important;margin:0 0 11px!important}
+.panel h3{font-size:14px!important;color:#455069!important}
+.muted,.small,.item-meta,.adventure-status,.map-sub,.map-note,.adventure-meta,.sync-state{color:var(--magic-muted)!important}
+.muted,.map-note,.map-sub,.adventure-status,.item-meta{line-height:1.6!important}
+input:not([type=checkbox]),select,textarea{font-size:16px!important;min-height:44px!important;border:1px solid #e1d9d0!important;border-radius:11px!important;color:var(--magic-ink)!important;background:#fff!important;padding:10px 12px!important;max-width:100%!important}
+input:focus,textarea:focus,select:focus{outline:2px solid #d2a568!important;outline-offset:1px!important}
+input[type=checkbox]{accent-color:#945066;width:21px!important;height:21px!important;min-height:21px!important;margin:3px 0!important}
+button{font:inherit!important;font-weight:700!important;cursor:pointer;touch-action:manipulation;border-radius:11px!important;min-height:43px!important;line-height:1.3!important;color:#fff8ed!important;background:linear-gradient(130deg,#35486d,#253957)!important;border:1px solid transparent!important;padding:10px 13px!important}
+button:focus-visible{outline:3px solid #c18a47!important;outline-offset:2px!important}
+button:disabled{opacity:.55!important;cursor:default}
+button.secondary,.small-btn,.text-button,.map-clear,.map-jump,.birthday-preview-btn{background:#f1ebe1!important;color:#35415c!important;border:1px solid #e3d9c7!important}
+button.secondary:hover,.small-btn:hover,.map-clear:hover,.map-jump:hover{background:#eee1ce!important}
+#authPanel{margin-top:20px!important;padding:20px!important}
+#authPanel h2{font-size:20px!important}
+#authPanel label{font-size:12px!important;font-weight:700!important}
+#appPanel{padding:0!important;margin:0!important;min-width:0}
+#planner{padding:0!important;margin:0!important;min-width:0}
+.magic-account{border:1px solid #e7d9c8;background:#fffdf8;border-radius:13px;margin:8px 0 14px;box-shadow:var(--magic-shadow)}
+.magic-account>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:44px;padding:10px 12px;list-style:none;font-size:12px;font-weight:750;color:var(--magic-ink)}
+.magic-account>summary::-webkit-details-marker{display:none}
+.magic-account-status{font-size:10px;color:#587261;font-weight:700;white-space:nowrap}
+.magic-account>summary:after{content:"›";font-size:20px;color:#87734f;margin-left:auto;line-height:1;transition:transform .15s}
+.magic-account[open]>summary:after{transform:rotate(90deg)}
+.magic-account .panel{margin:5px 8px 9px!important;box-shadow:none!important;padding:12px!important;border-radius:11px!important}
+.magic-account #userLabel{font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.magic-account .room-info{flex-wrap:wrap!important}
+.magic-account .room-info strong{font-size:17px!important;letter-spacing:1px!important}
+.magic-account button{min-height:40px!important;font-size:12px!important}
+.park-tabs{margin:10px 0 13px!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;padding:4px!important;background:#eee5db!important;border:1px solid #e5dacc!important;border-radius:14px!important}
+.park-tab{background:transparent!important;color:#6a6170!important;border:1px solid transparent!important;box-shadow:none!important;min-height:41px!important;border-radius:10px!important}
+.park-tab.active{color:#fff3d8!important;background:linear-gradient(115deg,#293d62,#5c3e63)!important;border:1px solid #ab8e6e!important;box-shadow:0 3px 7px #54445e22!important}
+.magic-home{padding:2px 0 2px}
+.magic-home-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:7px 2px 10px}
+.magic-home-head h2{font-size:19px;margin:0}
+.magic-home-head span{font-size:11px;color:var(--magic-muted)}
+.magic-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.magic-shortcut{position:relative;text-align:left;display:grid!important;grid-template-columns:37px minmax(0,1fr);align-items:center;gap:8px;min-height:76px!important;padding:11px 10px!important;color:#334262!important;background:#fffdf8!important;border:1px solid #e9ddcd!important;box-shadow:0 4px 11px #3526400a!important;border-radius:14px!important}
+.magic-shortcut:active{background:#f4ecdf!important;transform:scale(.985)}
+.magic-short-icon{display:grid;place-content:center;border-radius:12px;width:37px;height:40px;font-size:22px;font-weight:400;color:#6e516c;background:#f5e4e8}
+.magic-shortcut:nth-child(2) .magic-short-icon{background:#e3eaf6;color:#465c85}
+.magic-shortcut:nth-child(3) .magic-short-icon{background:#f5ead5;color:#8b6b3b}
+.magic-shortcut:nth-child(4) .magic-short-icon{background:#ece3ef;color:#795a80}
+.magic-shortcut strong{font-size:13px;display:block;line-height:1.3;color:#35425e;white-space:normal}
+.magic-shortcut small{font-size:11px;display:block;line-height:1.3;color:#778195;margin-top:4px;font-weight:550;overflow-wrap:anywhere}
+.progress-panel{background:linear-gradient(155deg,#263859,#3a3c62 65%,#654663)!important;color:#fff5e7!important;border:1px solid #bc9d753e!important;box-shadow:0 7px 20px #31274920!important}
+.progress-panel h2{color:#fff1cf!important;font-weight:550!important;font-family:Georgia,serif!important;font-size:20px!important;margin-bottom:3px!important}
+.progress-panel #progressPercent{font-size:26px!important;color:#ffe0a0!important;line-height:1.05!important;font-variant-numeric:tabular-nums}
+.progress-panel #progressText,.progress-panel .muted,.progress-panel .small{color:#eadccf!important}
+.progress-track{background:#ffffff29!important;height:9px!important;border-radius:99px!important}
+#progressBar{background:linear-gradient(90deg,#ca9b69,#efcf93,#fff0b1)!important;border-radius:99px!important;box-shadow:0 0 9px #ead3a154;transition:width .28s ease!important}
+.stats{gap:5px!important;margin-top:13px!important}
+.stats>div{background:#ffffff13!important;color:#f4e6d3!important;border:1px solid #ffffff16!important;border-radius:10px!important;padding:9px 3px!important;min-width:0!important;box-shadow:none!important}
+.stats b{font-size:20px!important;color:#ffe1aa!important}
+.stats span{color:#f7e7d6!important;font-size:10px!important}
+.section-heading h2,.adventure-heading h2,.map-top h2{margin:0!important;font-size:17px!important}
+.section-heading,.adventure-heading,.map-top{gap:9px!important;align-items:center!important;min-height:42px!important}
+#showAddBtn,#planAdd,#memoryAdd{background:linear-gradient(125deg,#914c69,#b5748a)!important;border:none!important;color:#fff!important;min-height:38px!important;padding:9px 11px!important;white-space:nowrap!important}
+.filters{display:flex!important;overflow-x:auto!important;scrollbar-width:none;gap:5px!important;padding:2px 0 5px!important}
+.filters::-webkit-scrollbar{display:none}
+.filter{color:#5d6376!important;background:#f4eee5!important;border:1px solid #eae1d6!important;padding:7px 10px!important;min-height:37px!important;border-radius:99px!important;white-space:nowrap!important;font-size:11px!important}
+.filter.active{background:#623e61!important;color:#ffeacb!important;border-color:#623e61!important}
+.priority-filter{font-size:12px!important;margin:9px 0 12px!important}
+.item{background:#fff!important;border:1px solid #e7dfd4!important;border-radius:13px!important;box-shadow:0 2px 8px #3d2b400a!important;display:grid!important;grid-template-columns:24px minmax(0,1fr) 30px!important;gap:9px!important;padding:12px 10px!important;margin:8px 0!important;align-items:start!important;min-width:0!important}
+.item.done{background:#f4f6f1!important;border-color:#dfe5d9!important;opacity:1!important}
+.item.done .item-title{color:#6b7765!important}
+.item-title{font-size:15px!important;font-weight:750!important;color:#273754!important;line-height:1.45!important;overflow-wrap:anywhere}
+.tag{background:#eeedf4!important;border-radius:99px!important;color:#565d78!important;padding:3px 7px!important;font-size:10px!important;margin:5px 5px 4px 0!important;display:inline-block!important}
+.tag.gold{background:#f9e9c8!important;color:#8b6230!important}
+.delete{background:transparent!important;color:#8f7880!important;padding:5px!important;font-size:14px!important;min-height:34px!important;border:0!important}
+.map-jump{min-height:38px!important;margin-top:7px!important;font-size:12px!important}
+.magic-atlas{background:radial-gradient(ellipse at 49% 45%,#457486 0,#27466b 42%,#192846 88%)!important;border:1px solid #c6a46c!important;border-radius:17px!important;padding:12px 8px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.magic-area{padding:8px 3px!important;min-height:86px!important;border:1px solid #d0af78!important;background:linear-gradient(145deg,#e9e4cc,#c5d1bc)!important;box-shadow:0 3px 8px #101d36b0!important}
+.magic-area:nth-of-type(3n+1){background:linear-gradient(145deg,#eddcc1,#d1b3b4)!important}
+.magic-area:nth-of-type(3n+2){background:linear-gradient(145deg,#e5e6c7,#aebfb7)!important}
+.magic-area.active{border:2px solid #fff4bc!important;outline:2px solid #d3a66b}
+.magic-area .area-name{font-size:10px!important;line-height:1.35!important;color:#24374b!important;font-weight:800!important}
+.magic-area .area-icon{font-size:23px!important}
+.magic-area.has-pins{box-shadow:0 0 14px #fadb96a0,0 4px 8px #12244299!important}
+.magic-pin{background:#584368!important;color:#fff2d8!important}
+.magic-pin.food{background:#9c4e6b!important;color:white!important}
+.magic-pin.complete{background:#587264!important;color:white!important}
+.map-result{border:1px solid #e6dac9!important;background:#fff!important;border-radius:14px!important;padding:12px!important}
+.map-result-row strong{font-size:14px!important;color:#34425d!important}
+.adventure-row{padding:13px 11px!important;grid-template-columns:65px minmax(0,1fr)!important;box-shadow:0 3px 8px #26314309}
+.time-chip{background:linear-gradient(145deg,#354764,#67496c)!important;color:#ffebc5!important;font-variant-numeric:tabular-nums;min-height:46px}
+.adventure-row-actions button{min-height:38px!important;background:#f0e9e1!important;color:#53485b!important;border:1px solid #e7ddcf!important}
+.adventure-row-actions button.primary-action{background:#436050!important;color:#fff!important;border-color:#436050!important}
+.adventure-day-actions button.active{background:#563c60!important;color:#fff1cb!important}
+.adventure-day-actions button:not(.active){background:#f2eae0!important;color:#62576a!important;border:1px solid #e6d8c6!important}
+.upcoming{background:linear-gradient(125deg,#354c72,#5e4161)!important;border:1px solid #d1b384!important;border-radius:12px!important;padding:12px!important}
+.next-group{background:#fffefb!important;box-shadow:0 2px 7px #362b4808;min-width:0}
+.next-group-title{color:#655167!important}
+.album-grid{gap:10px!important}
+.album-card{padding:8px!important;border:1px solid #e5d9c9!important;box-shadow:0 4px 10px #4630470e!important;border-radius:14px!important;background:#fffdf9!important}
+.album-photo{border-radius:9px!important;aspect-ratio:4/3!important}
+.album-photo-button{min-height:0!important;padding:0!important;background:transparent!important;border:0!important}
+.album-placeholder{border-radius:9px!important;background:linear-gradient(135deg,#efe4d7,#ead7e5)!important;color:#ad778b!important}
+.album-card strong{font-size:14px!important;margin-top:5px!important}
+.album-card .adventure-meta{font-size:10px!important}
+.album-card .adventure-row-actions button{font-size:11px!important;min-height:37px!important}
+.adventure-lightbox{z-index:2000!important}
+.adventure-lightbox button{background:#fff5e4!important;color:#38435c!important}
+#birthdayPanel{border:1px solid #d3a976!important;box-shadow:0 5px 20px #d7b4bd5c!important}
+#birthdayPanel h2{font-family:Georgia,serif!important;font-size:25px!important;font-weight:400!important}
+#birthdayPreviewButton{display:block;width:100%;font-size:12px!important;margin:10px 0 15px!important}
+footer{color:#988b84!important;font-size:10px!important;margin:0 0 9px!important;padding:6px!important}
+body:has(#planner:not([hidden])) footer{display:none!important}
+.magic-bottom{position:fixed;z-index:150;bottom:0;left:50%;transform:translateX(-50%);width:min(760px,100%);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px));background:#fffcf7ee;border-top:1px solid #e6d8c9;box-shadow:0 -7px 22px #2f2c4b12;backdrop-filter:blur(14px)}
+.magic-bottom button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 1px!important;min-height:54px!important;border:0!important;background:transparent!important;color:#777684!important;border-radius:12px!important;box-shadow:none!important;font-size:10px!important;font-weight:650!important;white-space:nowrap}
+.magic-bottom button span:last-child{font-size:11px}
+.magic-bottom .nav-icon{font-family:Arial,sans-serif;font-size:25px!important;line-height:1!important;color:#69647d;font-weight:400}
+.magic-bottom button[aria-current=page]{background:#f0e3ea!important;color:#864664!important}
+.magic-bottom button[aria-current=page] .nav-icon{color:#884966!important}
+#planner[data-view=home]>[data-screen]:not([data-screen=home]),#planner[data-view=list]>[data-screen]:not([data-screen=list]),#planner[data-view=map]>[data-screen]:not([data-screen=map]),#planner[data-view=plan]>[data-screen]:not([data-screen=plan]),#planner[data-view=album]>[data-screen]:not([data-screen=album]){display:none!important}
+#planner[data-view=plan]>.park-tabs,#planner[data-view=album]>.park-tabs{display:none!important}
+.magic-screen-title{font-size:20px!important;font-weight:750!important;margin:12px 3px 7px!important;color:#35435b}
+#planner[data-view=home] .magic-screen-title{display:none}
+.magic-alert{display:block;position:fixed;z-index:160;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 28px),620px);padding:11px 15px;border:1px solid #d6b4a6;border-radius:12px;background:#fff6ee;box-shadow:0 5px 28px #342d4933;color:#8b3e45;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:350px){main{padding-left:9px!important;padding-right:9px!important}.panel{padding:12px!important}.magic-palace{right:9px;transform:scale(.84);transform-origin:bottom right}.magic-shortcut{grid-template-columns:29px 1fr;gap:5px;padding:8px 6px!important}.magic-short-icon{width:29px;height:34px;font-size:19px}.magic-shortcut strong{font-size:12px}}
+@media(min-width:560px){header.hero.magic-hero{min-height:240px;padding:35px 40px!important}.magic-hero .hero-title{font-size:50px!important}.magic-palace{transform:scale(1.5);transform-origin:bottom right;right:32px;bottom:27px}.magic-moon{right:64px;top:26px}.magic-hero.magic-compact{min-height:80px;padding:12px 26px!important}.magic-hero.magic-compact .hero-title{font-size:28px!important}.magic-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}.magic-shortcut{grid-template-columns:1fr;gap:6px}.magic-area .area-name{font-size:12px!important}}
+@media(prefers-reduced-motion:reduce){.magic-star,.magic-shoot{animation:none!important}.magic-shortcut,.magic-account>summary:after,#progressBar{transition:none!important;transform:none!important}}
+`;
+document.head.append(designCSS);
+const hero=document.querySelector("header.hero");
+if(hero){
+ hero.classList.add("magic-hero");
+ // Original geometric palace and animated stars, not a copied park image. CSS only: works offline.
+ hero.innerHTML='<div class="magic-sky" aria-hidden="true"><div class="magic-moon"></div><div class="magic-shoot"></div><div class="magic-palace"><div class="palace-spire"></div><div class="palace-tower palace-left"></div><div class="palace-tower palace-center"></div><div class="palace-tower palace-right"></div><div class="palace-base"></div></div></div><div class="magic-brand"><h1 class="hero-title">Disney <span>Together</span></h1><p class="magic-subtitle">ふたりの「行きたい」を、ひとつに。</p><span class="magic-trip" id="magicTripDate">✦ 2027.1.15 – 1.16</span></div>';
+ const sky=hero.querySelector(".magic-sky");
+ for(let i=0;i<26;i++){const star=el("span","magic-star",i%4===0?"✦":"·");star.style.setProperty("--left",((i*37+9)%98)+"%");star.style.setProperty("--top",((i*23+7)%93)+"%");star.style.setProperty("--star-size",(i%4===0?12+i%3*4:7+i%3*3)+"px");star.style.setProperty("--alpha",String(.32+i%4*.12));star.style.setProperty("--delay",(i%7*.08)+"s");sky.append(star);}
+}
+const planner=$("planner"),parkNavigation=planner.querySelector(".park-tabs"),progressPanel=$("progressPercent").closest(".panel");
+const oldFootnote=planner.querySelector(".footnote");if(oldFootnote)oldFootnote.dataset.screen="list";
+const accountDetails=el("details","magic-account");accountDetails.open=true;
+const accountSummary=el("summary","","ふたりのルーム・アカウント");
+const accountState=el("span","magic-account-status","");accountSummary.append(accountState);
+const accountCard=$("userLabel").closest(".account-row");
+$("appPanel").prepend(accountDetails);accountDetails.append(accountSummary);
+if(accountCard)accountDetails.append(accountCard);
+accountDetails.append($("roomPanel"));
+const homeShortcuts=el("section","magic-home");homeShortcuts.dataset.screen="home";
+homeShortcuts.innerHTML='<div class="magic-home-head"><h2>ふたりの冒険</h2><span id="homeCurrentPark"></span></div><div class="magic-shortcuts" id="magicShortcuts"></div>';
+// Tag sections instead of reconstructing their controls: preserves existing form listeners and data.
+const homeSections=[homeShortcuts,progressPanel,nextPanel,birthdayPanel,birthdayBtn].filter(Boolean);
+for(const e of homeSections)e.dataset.screen="home";
+listSection.dataset.screen="list";mapPanel.dataset.screen="map";adventurePanel.dataset.screen="plan";albumPanel.dataset.screen="album";
+if(progressPanel)progressPanel.before(homeShortcuts);else planner.prepend(homeShortcuts);
+nextPanel.after(birthdayBtn);
+const nav=el("nav","magic-bottom");nav.setAttribute("aria-label","アプリのメニュー");nav.hidden=true;
+const navSpecs=[["home","⌂","ホーム"],["list","♡","リスト"],["map","⌖","マップ"],["plan","◷","予定"],["album","▣","アルバム"]];
+let designView="home",designToastTimer=null;
+const navButtons=new Map(),shortcutLabels=new Map();
+const shortcutSpecs=[["list","♡","行きたいリスト","登録・達成チェック"],["map","⌖","パークマップ","場所をチェック"],["plan","◷","時間指定の予定","予約・パス管理"],["album","▣","思い出アルバム","写真と感想"]];
+for(const [key,symbol,title] of navSpecs){
+ const b=el("button",null);b.type="button";b.append(el("span","nav-icon",symbol),el("span",null,title));b.onclick=()=>showDesignView(key);navButtons.set(key,b);nav.append(b);
+}
+for(const [key,symbol,title,subtitle] of shortcutSpecs){
+ const b=el("button","magic-shortcut");b.type="button";b.append(el("span","magic-short-icon",symbol));const text=el("div");text.append(el("strong",null,title));const sub=el("small",null,subtitle);text.append(sub);shortcutLabels.set(key,sub);b.append(text);b.onclick=()=>showDesignView(key);$("magicShortcuts").append(b);
+}
+document.body.append(nav);
+const toast=el("div","magic-alert");toast.hidden=true;toast.setAttribute("role","status");document.body.append(toast);
+function designToast(message){
+ clearTimeout(designToastTimer);toast.textContent=String(message);toast.hidden=false;
+ designToastTimer=setTimeout(()=>{toast.hidden=true;},5500);
+}
+function showDesignView(view,scroll=true){
+ if(!navButtons.has(view))return;designView=view;planner.dataset.view=view;
+ for(const [key,b] of navButtons){if(key===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+ if(hero)hero.classList.toggle("magic-compact",view!=="home"&&!!room);
+ if(scroll&&typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});
+}
+function showDesignConnected(on){
+ nav.hidden=!on;accountDetails.open=!on;accountState.textContent=on?"● 共有中":"";
+ if(!on){toast.hidden=true;showDesignView("home",false);}
+ else showDesignView("home",false);
+}
+function updateDesignHome(){
+ $("homeCurrentPark").textContent=park==="ランド"?"東京ディズニーランド":"東京ディズニーシー";
+ const here=items.filter(x=>effectivePark(x)===park),waiting=here.filter(x=>!x.done).length,marked=here.filter(x=>x.type!==F&&itemLocations(x).length).length;
+ shortcutLabels.get("list").textContent=here.length?"未達成 "+waiting+" 件":"登録・達成チェック";
+ shortcutLabels.get("map").textContent=marked?"登録施設 "+marked+" 件":"場所をチェック";
+ const p=adventureRows.filter(x=>x.kind==="plan"&&!x.done).length,m=adventureRows.filter(x=>x.kind==="memory").length;
+ shortcutLabels.get("plan").textContent=p?"未完了 "+p+" 件":"予約・パス管理";
+ shortcutLabels.get("album").textContent=m?"思い出 "+m+" 件":"写真と感想";
+}
+showDesignView("home",false);updateDesignHome();
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden||!hero)return;
+ const stars=hero.querySelectorAll(".magic-star,.magic-shoot");
+ stars.forEach(star=>{star.style.animation="none";});
+ void hero.offsetWidth;
+ stars.forEach(star=>{star.style.animation="";});
+});
+function setStatus(error,prefix=""){const message=prefix+String(error?.message||error||"");msg("roomMessage",message);if(room)designToast(message);else accountDetails.open=true;}
 async function loadItems(){
  if(!room)return;const rid=room.id,seq=++loadSeq;
  const {data,error}=await sb.from("disney_items").select("*").eq("room_id",rid).order("created_at");
@@ -556,7 +796,7 @@ async function activateRoom(data,epoch=authEpoch){
  if(refreshTimer)clearInterval(refreshTimer);
  room=r;items=[];clearAdventure();rememberRoomId(user.id,r.id);showRoomRetry(false);$("joinCode").value="";
  items=[];focusId=null;focusArea=null;render();
- show("roomInfo",true);show("planner",true);msg("inviteCode",room.invite_code);msg("roomMessage","ルームに接続しました。次回もこのルームを自動で開きます。");
+ show("roomInfo",true);show("planner",true);showDesignConnected(true);msg("inviteCode",room.invite_code);msg("roomMessage","ルームに接続しました。次回もこのルームを自動で開きます。");
  const rid=room.id;
  channel=sb.channel("room-"+rid+"-"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"disney_items",filter:"room_id=eq."+rid},()=>{if(room?.id===rid)loadItems();}).subscribe(status=>{
  if(room?.id===rid){msg("syncState",status==="SUBSCRIBED"?"● リアルタイム共有中":"● 自動再取得で同期中");if(status==="SUBSCRIBED")loadItems();}
@@ -609,7 +849,7 @@ function clearAuthUI(){
  authEpoch++;loadSeq++;roomLookup=null;signedInId=null;user=null;room=null;items=[];focusId=null;focusArea=null;clearAdventure();
  if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}
  if(channel){const old=channel;channel=null;Promise.resolve(sb.removeChannel(old)).catch(()=>{});}
- show("roomInfo",false);show("planner",false);show("appPanel",false);show("authPanel",true);showRoomRetry(false);
+ show("roomInfo",false);show("planner",false);showDesignConnected(false);show("appPanel",false);show("authPanel",true);showRoomRetry(false);
  $("inviteCode").textContent="";$("joinCode").value="";$("password").value="";
  msg("roomMessage","");msg("syncState","");$("itemsList").replaceChildren();$("magicAtlas").replaceChildren();$("mapResults").replaceChildren();
  $("createRoomBtn").disabled=$("joinRoomBtn").disabled=false;
