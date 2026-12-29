@@ -1,4 +1,4 @@
-/* Disney Together - Ver.5: visual redesign, sparkles and navigation. Existing Supabase schema; no migration required. */
+/* Disney Together - Ver.10: choose shared map cover directly in each area and export the map. Existing v4 Supabase schema; no migration required. */
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -124,7 +124,7 @@ function rememberRoomId(uid,id){try{localStorage.setItem(roomKey(uid),String(id)
 function forgetRoomId(uid){try{localStorage.removeItem(roomKey(uid));}catch{}}
 function storageAvailable(){try{const key="disney-together:storage-probe";localStorage.setItem(key,"1");localStorage.removeItem(key);return true;}catch{return false;}}
 const canPersist=storageAvailable();
-const msg=(id,value)=>$(id).textContent=value;
+const msg=(id,value)=>{const target=$(id);if(target)target.textContent=value;};
 const icon=t=>({[R]:"🎢",[F]:"🍿",[H]:"✦",[B]:"🛍️"})[t]||"📍";
 const styles=document.createElement("style");
 styles.textContent=`
@@ -172,7 +172,7 @@ const choices=el("div","",null);choices.id="matchChoices";choices.hidden=true;
 $("itemName").closest("label").after(preview,choices);
 const addStatus=el("p","",null);addStatus.id="addStatus";addStatus.setAttribute("role","status");$("addForm").append(addStatus);
 const mapPanel=el("section","panel");mapPanel.id="magic-panel";
-mapPanel.innerHTML='<div class="map-top"><h2>ふたりの魔法のマップ</h2><button type="button" class="map-clear" id="mapReset" hidden>全体に戻る</button></div><p class="map-sub" id="mapSubtitle"></p><div class="map-legend2"><span>📍 行きたい場所</span><span>🍿 フード販売候補</span><span>✓ 達成済み</span></div><div id="magicAtlas" class="magic-atlas" aria-label="パークのエリア概略図"></div><div id="mapResults" class="map-result" aria-live="polite"></div><p class="map-note">エリアの位置関係をイメージしたオリジナル概略図です。正確な施設位置・徒歩経路ではありません。フードは2026年12月29日確認の掲載情報で、営業・販売状況は当日公式情報を確認してね。<br><a id="officialMap" target="_blank" rel="noopener noreferrer">公式パークマップ</a> ／ <a id="officialFood" target="_blank" rel="noopener noreferrer">公式フード一覧</a></p>';
+mapPanel.innerHTML='<div class="map-top"><h2>ふたりの魔法のマップ</h2><button type="button" class="map-clear" id="mapReset" hidden>全体に戻る</button></div><div class="map-mode-switch" role="group" aria-label="マップの表示切替"><button type="button" id="mapPlanMode" aria-pressed="true"><span aria-hidden="true">⌖</span> 行きたい場所</button><button type="button" id="mapPhotoMode" aria-pressed="false"><span aria-hidden="true">▣</span> 思い出マップ</button></div><div class="map-context"><p class="map-sub" id="mapSubtitle"></p><div class="map-legend2" id="mapPinLegend"><span>📍 場所</span><span>🍿 フード</span><span>✓ 達成</span></div><span id="mapMemoryProgress" class="map-memory-progress" hidden></span></div><div id="magicAtlas" class="magic-atlas" aria-label="パークのエリア概略図"></div><div id="collageBar" class="collage-launch" hidden><button type="button" id="collageOpen">✦ 思い出マップを画像保存</button></div><section id="mapMemoryPanel" class="map-memory-panel" aria-label="エリアの思い出"></section><div id="mapResults" class="map-result" aria-live="polite"></div><p class="map-note" id="mapOfficialNote">エリアの位置関係をイメージしたオリジナル概略図です。正確な施設位置・徒歩経路ではありません。フードは2026年12月29日確認の掲載情報で、営業・販売状況は当日公式情報を確認してね。<br><a id="officialMap" target="_blank" rel="noopener noreferrer">公式パークマップ</a> ／ <a id="officialFood" target="_blank" rel="noopener noreferrer">公式フード一覧</a></p>';
 $("itemsList").closest("section").after(mapPanel);
 const sync=el("p","sync-state","");sync.id="syncState";$("roomMessage").after(sync);
 const retryRoom=el("button","map-clear","参加済みルームを再確認");retryRoom.type="button";retryRoom.hidden=true;retryRoom.style.display="none";$("roomMessage").after(retryRoom);
@@ -206,22 +206,57 @@ function mapPins(){
 }
 function renderMap(){
  const atlas=$("magicAtlas"),result=$("mapResults");
- const pins=mapPins(),focused=focusId?items.find(x=>String(x.id)===String(focusId)):null;
+ const memoryMode=mapMode==="memory";
+ const pins=memoryMode?[]:mapPins(),focused=!memoryMode&&focusId?items.find(x=>String(x.id)===String(focusId)):null;
+ const parkMemories=memoryMode?mapMemories(park):[];
+ mapPanel.dataset.mapMode=mapMode;atlas.dataset.mode=mapMode;
+ $("mapPlanMode").setAttribute("aria-pressed",String(!memoryMode));$("mapPhotoMode").setAttribute("aria-pressed",String(memoryMode));
+ $("mapPinLegend").hidden=memoryMode;$("mapMemoryProgress").hidden=!memoryMode;
+ $("mapMemoryPanel").hidden=!memoryMode;result.hidden=memoryMode;$("mapOfficialNote").hidden=memoryMode;
+ $("collageBar").hidden=!memoryMode;$("collageOpen").disabled=!adventureAvailable||![L,S].some(p=>mapMemories(p).some(r=>r.has_photo));
+ $("mapMemoryProgress").textContent=adventureAvailable?new Set(parkMemories.filter(x=>x.has_photo).map(memoryArea)).size+" / "+areaDefs[park].length+" エリアに写真":"";
+
  atlas.replaceChildren();result.replaceChildren();
- $("mapReset").hidden=!focusId&&!focusArea;
- $("mapSubtitle").textContent=focused?(focused.type===F?"🍿 "+focused.name+" の販売候補":"📍 "+focused.name+" の場所"):"リストの施設に自動で印がつきます。エリアを押すと詳しい場所がわかるよ。";
+ $("mapReset").hidden=!focusArea&&(!focusId||memoryMode);
+ $("mapSubtitle").textContent=memoryMode?"エリアをタップして、お気に入りの写真を1枚選ぼう。":focused?(focused.type===F?"🍿 "+focused.name+" の販売候補":"📍 "+focused.name+" の場所"):"エリアをタップして詳しい場所を確認。";
  $("officialMap").href=TDR+base(park)+"/map.html";$("officialFood").href=TDR+base(park)+"/restaurant/";
  for(const [area,symbol,col,row] of areaDefs[park]){
-  const aPins=pins.filter(x=>x.area===area);
-  const tile=el("button","magic-area"+(aPins.length?" has-pins":"")+(focusArea===area?" active":""));
+  const aPins=pins.filter(x=>x.area===area),aMemories=parkMemories.filter(x=>memoryArea(x)===area),cover=mapCover(aMemories);
+  const tile=el("button","magic-area"+(memoryMode?" memory-area":"")+(aPins.length?" has-pins":"")+(focusArea===area?" active":""));
   tile.type="button";tile.style.gridColumn=String(col+1);tile.style.gridRow=String(row+1);
-  tile.setAttribute("aria-label",area+"、"+aPins.length+"件");
-  tile.append(el("span","area-icon",symbol),el("span","area-name",area));
-  if(aPins.length){
-   const done=aPins.every(x=>x.done),foodPin=aPins.every(x=>x.type===F);
-   tile.append(el("span","magic-pin"+(foodPin?" food":"")+(done?" complete":""),(done?"✓":(foodPin?"🍿":"📍").repeat(Math.min(aPins.length,3)))+" "+aPins.length));
+  tile.dataset.area=area;tile.setAttribute("aria-label",area+(memoryMode?"、思い出"+aMemories.length+"件":"、行きたい場所"+aPins.length+"件"));tile.setAttribute("aria-pressed",String(focusArea===area));
+  if(memoryMode){
+   const frame=el("span","map-photo-frame");
+   const placeholder=el("span","map-photo-placeholder",cover?"· · ·":aMemories.length?"♡":"＋");placeholder.setAttribute("aria-hidden","true");frame.append(placeholder);
+   const name=el("span","area-name",area);
+   let badge=null;if(aMemories.length>1||(!cover&&aMemories.length)){badge=el("span","memory-pin",String(aMemories.length));frame.append(badge);}
+   tile.append(frame,name);
+   if(cover){
+    const scope=adventureScope;
+    photoFor(cover).then(src=>{
+     if(scope!==adventureScope||!tile.isConnected||mapMode!=="memory")return;
+     if(!src){placeholder.textContent="♡";return;}
+     const img=el("img","map-cover-photo");img.alt="";img.decoding="async";
+     const loaded=()=>{
+      if(scope!==adventureScope||!tile.isConnected||mapMode!=="memory")return;
+      tile.classList.add("has-memory-photo");name.hidden=true;if(badge)badge.hidden=true;placeholder.hidden=true;
+     };
+     img.onload=loaded;img.onerror=()=>{if(tile.isConnected){tile.classList.remove("has-memory-photo");name.hidden=false;if(badge)badge.hidden=false;placeholder.hidden=false;placeholder.textContent="♡";}};
+     frame.prepend(img);img.src=src;
+     if(img.complete&&img.naturalWidth)loaded();
+    });
+   }
+  }else{
+   tile.append(el("span","area-icon",symbol),el("span","area-name",area));
+   if(aPins.length){
+    const done=aPins.every(x=>x.done),foodPin=aPins.every(x=>x.type===F);
+    tile.append(el("span","magic-pin"+(foodPin?" food":"")+(done?" complete":""),(done?"✓":foodPin?"🍿":"📍")+" "+aPins.length));
+   }
   }
-  tile.onclick=()=>{focusArea=focusArea===area?null:area;renderMap();};
+  tile.onclick=()=>{
+   focusArea=focusArea===area?null:area;mapMemoryLimit=6;renderMap();
+   if(mapMode==="memory"&&focusArea&&!$("mapMemoryPanel").hidden)$("mapMemoryPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+  };
   atlas.append(tile);
  }
  const deco=el("div","atlas-decoration","✦");
@@ -229,6 +264,8 @@ function renderMap(){
  deco.append(el("small","",park===L?"魔法の広場":"星の海"));
  atlas.append(deco);
  const start=el("div","atlas-decoration","⬆");start.style.gridColumn="3";start.style.gridRow="4";start.append(el("small","","入口側"));atlas.append(start);
+ if(memoryMode){renderMapMemories(parkMemories);return;}
+ $("mapMemoryPanel").replaceChildren();
  const visible=focusArea?pins.filter(x=>x.area===focusArea):pins;
  const head=el("h3",null,focusArea?focusArea+" · "+visible.length+"件":focused?(focused.type===F?"販売店舗 "+visible.length+"か所":"場所 "+visible.length+"件"):"ふたりの行きたい場所 "+visible.length+"件");
  result.append(head);
@@ -244,7 +281,7 @@ function renderMap(){
 }
 function focusItem(item){
  const p=effectivePark(item);if(p!==park)choosePark(p);
- focusId=item.id;focusArea=null;showDesignView("map",false);renderMap();mapPanel.scrollIntoView({behavior:"smooth",block:"start"});
+ mapMode="plan";focusId=item.id;focusArea=null;showDesignView("map",false);renderMap();mapPanel.scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("mapReset").onclick=()=>{focusId=null;focusArea=null;renderMap();};
 function render(){
@@ -283,7 +320,219 @@ const timeText=t=>String(t||"").slice(0,5);
 const day0=japanNow().date;
 let adventureRows=[],adventureAvailable=false,adventureError="",adventureBusy=false,adventureSeq=0,adventureScope=0,planEdit=null,memoryEdit=null,albumLimit=8;
 let adventureDay=TRIP_DAYS.includes(day0)?day0:TRIP_DAYS[0],albumDay="",nextPark=null,nextArea="",birthdayPreview=false,birthdayDismissed=false;
+let mapMode="plan",mapMemoryLimit=6,memoryReturn=null,coverBusy=false;
 const photos=new Map();
+const MEMORY_AREA_PREFIX="思い出：";
+function validMemoryArea(p,a){return (areaDefs[p]||[]).some(([name])=>name===a);}
+function memoryArea(row){
+ const area=String(row.category||"").startsWith(MEMORY_AREA_PREFIX)?row.category.slice(MEMORY_AREA_PREFIX.length):"";
+ return row.kind==="memory"&&validMemoryArea(row.park,area)?area:"";
+}
+function memoryCategory(p,a){return validMemoryArea(p,a)?MEMORY_AREA_PREFIX+a:"思い出";}
+function mapMemories(p){
+ return adventureAvailable?adventureRows.filter(x=>x.kind==="memory"&&x.park===p&&memoryArea(x)).sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at))):[];
+}
+// "done" is only a completion flag for plan rows. For memory rows it is a
+// backward-compatible representative-photo marker, scoped to the room and area.
+// On a concurrent selection, use the most recently selected marked row.
+function mapCover(rows){
+ const withPhoto=rows.filter(r=>r.kind==="memory"&&r.has_photo);
+ const marked=withPhoto.filter(r=>r.done).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))||String(b.id).localeCompare(String(a.id)));
+ return marked[0]||withPhoto[0]||null;
+}
+async function selectMapCover(row){
+ if(coverBusy||!adventureAvailable||!room||!user||!row.has_photo||row.kind!=="memory"||!memoryArea(row))return;
+ const rid=room.id,scope=adventureScope,area=memoryArea(row),p=row.park;
+ const peers=mapMemories(p).filter(r=>memoryArea(r)===area);
+ if(!peers.some(r=>r.id===row.id&&r.has_photo))return;
+ const live=()=>scope===adventureScope&&room?.id===rid;
+ coverBusy=true;
+ for(const b of $("mapMemoryPanel").querySelectorAll(".map-cover-select"))b.disabled=true;
+ msg("mapMemoryMessage","選んだ写真を保存中…");
+ try{
+  // Select first so a failed request never clears the previous selection.
+  const stamp=new Date(Math.max(Date.now(),...peers.map(r=>(Date.parse(r.updated_at)||0)+1))).toISOString();
+  const {data,error}=await sb.from(ADVENTURE_TABLE).update({done:true,updated_at:stamp}).eq("room_id",rid).eq("kind","memory").eq("park",p).eq("category",memoryCategory(p,area)).eq("id",row.id).eq("has_photo",true).select("id").maybeSingle();
+  if(error)throw error;if(!data?.id)throw new Error("写真が更新されています。もう一度選んでね。");
+  if(!live())return;
+  // Clear older marks only. Never clear a newer concurrent selection from another device.
+  const {error:cleanupError}=await sb.from(ADVENTURE_TABLE).update({done:false}).eq("room_id",rid).eq("kind","memory").eq("park",p).eq("category",memoryCategory(p,area)).eq("done",true).neq("id",row.id).lte("updated_at",stamp);
+  if(!live())return;
+  coverBusy=false;
+  await loadAdventure();
+  if(!live())return;
+  const chosen=mapCover(mapMemories(p).filter(r=>memoryArea(r)===area));
+  if(chosen?.id===row.id){
+   designToast("マップに写真を飾ったよ♡");
+   if(mapMode==="memory"&&park===p&&focusArea===area){focusArea=null;mapMemoryLimit=6;renderMap();$("magicAtlas").scrollIntoView({behavior:"smooth",block:"nearest"});}
+  }else if(cleanupError)designToast("写真を保存したよ。マップを再確認してね。");
+  else designToast("共有マップが更新されたよ。今の写真を確認してね。");
+ }catch(e){if(live()){coverBusy=false;await loadAdventure();if(live())designToast(e.message||"写真を選べませんでした。");}}
+ finally{if(live()){coverBusy=false;for(const b of $("mapMemoryPanel").querySelectorAll(".map-cover-select"))if(b.getAttribute("aria-pressed")!=="true")b.disabled=false;}}
+}
+function setMemoryAreas(p,area=""){
+ const select=$("memoryArea");select.replaceChildren();
+ const blank=el("option","","エリアを選択しない");blank.value="";select.append(blank);
+ for(const [name] of areaDefs[p]||[]){const option=el("option","",name);option.value=name;select.append(option);}
+ select.value=validMemoryArea(p,area)?area:"";
+}
+function openMapMemory(row=null){
+ if(!focusArea||!adventureAvailable)return;
+ openMemory(row,null,{park,area:focusArea});
+}
+function returnFromMapMemory(p,area){
+ memoryReturn=null;choosePark(p);mapMode="memory";focusArea=validMemoryArea(p,area)?area:null;mapMemoryLimit=6;showDesignView("map",false);render();$("mapMemoryPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function renderMapMemories(rows){
+ const panel=$("mapMemoryPanel");panel.replaceChildren();
+ if(!adventureAvailable){panel.append(el("p","map-memory-hint",adventureError?"共有アルバムを読み込めません。":"思い出を読み込み中…"));return;}
+ if(!focusArea){panel.hidden=true;return;}
+ const here=rows.filter(x=>memoryArea(x)===focusArea);
+ const header=el("div","map-memory-head");
+ header.append(el("div","map-memory-title",focusArea),button("＋ 追加",()=>openMapMemory(),"map-memory-add"));panel.append(header);
+ if(!here.length){panel.append(el("p","map-memory-hint","まだ思い出はありません。ふたりの記念写真を残そう。"));return;}
+ const favorite=mapCover(here);
+ if(favorite)panel.append(el("p","map-memory-hint","好きな1枚を選ぶと、ふたりのマップに飾られます。"));
+ // Keep the current cover first while still retaining all other memories.
+ const ordered=favorite?[favorite,...here.filter(row=>row.id!==favorite.id)]:here;
+ const grid=el("div","album-grid map-memory-grid");
+ for(const row of ordered.slice(0,mapMemoryLimit))grid.append(memoryCard(row,()=>openMapMemory(row),()=>removeEntry(row,"mapMemoryMessage"),true,favorite?.id===row.id));
+ panel.append(grid);
+ const status=el("p","adventure-error");status.id="mapMemoryMessage";status.setAttribute("role","status");panel.append(status);
+ if(here.length>mapMemoryLimit)panel.append(button("もっと見る",()=>{mapMemoryLimit+=6;renderMapMemories(mapMemories(park));}));
+}
+function setMapMode(mode){
+ if(mode!==mapMode){mapMode=mode;focusId=null;focusArea=null;mapMemoryLimit=6;renderMap();}
+}
+$("mapPlanMode").onclick=()=>setMapMode("plan");$("mapPhotoMode").onclick=()=>setMapMode("memory");
+
+// The rendered image is private to the device; cover choices live in the shared map.
+let collageMode=L,collageToken=0,collageBusy=false,collagePage="select",collageUrl="",collageFile=null,collageSignature="",collageFocus=null;
+const collageDialog=el("div","collage-dialog");
+collageDialog.id="collageDialog";collageDialog.hidden=true;collageDialog.setAttribute("role","dialog");collageDialog.setAttribute("aria-modal","true");collageDialog.setAttribute("aria-labelledby","collageTitle");
+collageDialog.innerHTML='<div class="collage-sheet"><div class="collage-header"><h2 id="collageTitle">ふたりのフォトマップ</h2><button id="collageClose" type="button" aria-label="閉じる">×</button></div><div id="collageSelect"><div class="collage-segments" role="group" aria-label="保存するパーク"><button id="collageLand" type="button">ランド</button><button id="collageSea" type="button">シー</button><button id="collageBoth" type="button">両パーク</button></div><p class="collage-help">現在マップに飾っている写真をそのまま1枚にするよ。</p><p id="collageCount" class="collage-count"></p><button type="button" id="collageMake" class="collage-primary">プレビューを作る</button></div><div id="collagePreview" hidden><img id="collageImage" class="collage-preview-img" alt="完成したフォトマップ"><div class="collage-save-actions"><button id="collageSave" class="collage-primary" type="button">画像を保存・共有</button><a id="collageDownload" class="collage-download" download="disney_together_memories.jpg">ダウンロード</a></div><p class="collage-help">iPhoneでは共有メニューの「画像を保存」を選択。使えない場合はダウンロード、または画像を長押しして保存してね。</p><button type="button" id="collageBack" class="collage-secondary">パークを選び直す</button></div><p id="collageStatus" class="collage-status" role="status" aria-live="polite"></p></div>';
+document.body.append(collageDialog);
+const collageKey=(p,a)=>p+"/"+a;
+function collageParkList(){return collageMode==="both"?[L,S]:[collageMode];}
+function collageGroups(p){
+ const all=mapMemories(p).filter(x=>x.has_photo);
+ return areaDefs[p].map(([area])=>({park:p,area,key:collageKey(p,area),rows:all.filter(x=>memoryArea(x)===area)})).filter(g=>g.rows.length);
+}
+function currentCollageGroups(){return collageParkList().flatMap(collageGroups);}
+function allCollageGroups(){return [L,S].flatMap(collageGroups);}
+function collageDataSignature(){return JSON.stringify(allCollageGroups().map(g=>{const r=mapCover(g.rows);return [g.key,r?.id,r?.updated_at];}));}
+function selectedCollageRows(){return currentCollageGroups().flatMap(g=>{const row=mapCover(g.rows);return row?[{...g,row}]:[];});}
+function releaseCollageImage(){
+ if(collageUrl){URL.revokeObjectURL(collageUrl);collageUrl="";}
+ collageFile=null;$("collageImage").removeAttribute("src");$("collageDownload").removeAttribute("href");
+}
+function closeCollage(){
+ collageToken++;collageBusy=false;collageDialog.hidden=true;document.body.classList.remove("collage-open");releaseCollageImage();
+ collageSignature="";collagePage="select";msg("collageStatus","");
+ if(collageFocus?.isConnected)collageFocus.focus();collageFocus=null;
+}
+function openCollage(){
+ if(!room||!adventureAvailable||!allCollageGroups().length)return;
+ collageToken++;collageMode=collageGroups(park).length?park:park===L?S:L;collageBusy=false;collagePage="select";collageSignature=collageDataSignature();collageFocus=$("collageOpen");
+ releaseCollageImage();collageDialog.hidden=false;document.body.classList.add("collage-open");msg("collageStatus","");renderCollage();
+ $("collageClose").focus();
+}
+function setCollageMode(mode){
+ if(collageBusy)return;collageMode=mode;msg("collageStatus","");renderCollage();
+}
+function renderCollage(){
+ if(collageDialog.hidden)return;
+ $("collageSelect").hidden=collagePage!=="select";$("collagePreview").hidden=collagePage!=="preview";
+ if(collagePage!=="select")return;
+ for(const [id,value] of [["collageLand",L],["collageSea",S],["collageBoth","both"]]){
+  $(id).setAttribute("aria-pressed",String(collageMode===value));$(id).disabled=collageBusy;
+ }
+ const selected=selectedCollageRows();
+ $("collageCount").textContent=selected.length?selected.length+" エリアの写真で作成":"まだエリア写真がありません。";
+ $("collageMake").disabled=collageBusy||!selected.length;
+ $("collageMake").textContent=collageBusy?"画像を作成中…":"プレビューを作る";
+}
+function refreshCollageAfterSync(){
+ if(collageDialog.hidden)return;
+ if(!adventureAvailable||!room){closeCollage();return;}
+ const sig=collageDataSignature();if(sig===collageSignature)return;
+ collageSignature=sig;collageToken++;collageBusy=false;releaseCollageImage();collagePage="select";
+ msg("collageStatus","マップが更新されたよ。新しい画像を作成してね。");renderCollage();
+}
+function collageLoadImage(src){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();img.onload=()=>img.naturalWidth&&img.naturalHeight?resolve(img):reject(new Error("写真を読み込めません"));img.onerror=()=>reject(new Error("写真を読み込めません"));img.src=src;
+ });
+}
+function roundedPath(ctx,x,y,w,h,r){
+ r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+function drawCollageCanvas(parkList,images){
+ const w=1200,margin=66,gap=16,tileW=(w-margin*2-gap*2)/3,tileH=232,gridH=tileH*4+gap*3,sectionH=gridH+86,top=176,h=top+parkList.length*sectionH+52;
+ const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext("2d");if(!ctx)throw new Error("画像を作成できません。");
+ const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,"#182744");bg.addColorStop(.55,"#343454");bg.addColorStop(1,"#563b58");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="#c9a86d";ctx.lineWidth=2;roundedPath(ctx,26,26,w-52,h-52,24);ctx.stroke();
+ // A quiet star field is drawn under all photos; it never obscures the images.
+ for(let i=0;i<100;i++){const x=48+(i*197+23)%(w-96),y=48+(i*319+17)%(h-96);ctx.globalAlpha=.11+(i%4)*.07;ctx.fillStyle="#fff0c5";ctx.beginPath();ctx.arc(x,y,1.5+(i%3)*.6,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;ctx.textAlign="center";ctx.fillStyle="#fff4db";ctx.font="54px Georgia, serif";ctx.fillText("Disney Together",w/2,101);ctx.font="24px -apple-system, BlinkMacSystemFont, sans-serif";ctx.fillStyle="#e3c38c";ctx.fillText("2027.01.15 — 01.16",w/2,143);
+ for(let j=0;j<parkList.length;j++){
+  const p=parkList[j],sectionTop=top+j*sectionH;
+  ctx.font="27px -apple-system, BlinkMacSystemFont, sans-serif";ctx.fillStyle="#f5dfb3";ctx.fillText(p===L?"LAND":"SEA",w/2,sectionTop+27);
+  for(const [area,,col,row] of areaDefs[p]){
+   const img=images.get(collageKey(p,area));if(!img)continue;
+   const x=margin+col*(tileW+gap),y=sectionTop+47+row*(tileH+gap);
+   ctx.fillStyle="#fff9eb";roundedPath(ctx,x,y,tileW,tileH,12);ctx.fill();
+   const inset=5,dx=x+inset,dy=y+inset,dw=tileW-2*inset,dh=tileH-2*inset,scale=Math.max(dw/img.naturalWidth,dh/img.naturalHeight);
+   ctx.save();roundedPath(ctx,dx,dy,dw,dh,8);ctx.clip();ctx.drawImage(img,dx+(dw-img.naturalWidth*scale)/2,dy+(dh-img.naturalHeight*scale)/2,img.naturalWidth*scale,img.naturalHeight*scale);ctx.restore();
+  }
+ }
+ return canvas;
+}
+async function makeCollage(){
+ if(collageBusy||collageDialog.hidden||!adventureAvailable||!room)return;
+ const chosen=selectedCollageRows(),parks=collageParkList().filter(p=>chosen.some(g=>g.park===p));if(!chosen.length)return;
+ const scope=adventureScope,token=++collageToken;collageBusy=true;msg("collageStatus","写真を集めています…");renderCollage();
+ const active=()=>scope===adventureScope&&token===collageToken&&!collageDialog.hidden;
+ try{
+  const images=new Map(await Promise.all(chosen.map(async(g)=>{const src=await photoFor(g.row);if(!src)throw new Error("写真を取得できませんでした。通信状態を確認してね。");return [g.key,await collageLoadImage(src)];})));
+  if(!active())return;msg("collageStatus","画像を作成中…");
+  const canvas=drawCollageCanvas(parks,images);images.clear();
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("画像を作成できませんでした。")),"image/jpeg",.94));
+  canvas.width=1;canvas.height=1;
+  if(!active())return;
+  releaseCollageImage();collageUrl=URL.createObjectURL(blob);
+  const name="disney_together_"+(parks.length===2?"both":parks[0]===L?"land":"sea")+"_memories.jpg";
+  if(typeof File!=="undefined")collageFile=new File([blob],name,{type:"image/jpeg"});
+  $("collageImage").src=collageUrl;$("collageDownload").href=collageUrl;$("collageDownload").download=name;
+  collagePage="preview";msg("collageStatus","");renderCollage();
+  $("collagePreview").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){if(active())msg("collageStatus",e.message||"画像を作成できませんでした。");}
+ finally{if(active()){collageBusy=false;renderCollage();}}
+}
+function saveCollage(){
+ if(collageDialog.hidden||!collageUrl||collagePage!=="preview")return;
+ let canShare=false;try{canShare=!!collageFile&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"&&navigator.canShare({files:[collageFile]});}catch{}
+ if(canShare){
+  // Invoke the system share sheet directly from a user tap (required by iOS).
+  try{Promise.resolve(navigator.share({files:[collageFile]})).catch(e=>{if(e.name!=="AbortError"&&!collageDialog.hidden)msg("collageStatus","共有できませんでした。ダウンロード、または画像の長押しで保存してね。");});}
+  catch(e){msg("collageStatus","共有できませんでした。ダウンロード、または画像の長押しで保存してね。");}
+ }else $("collageDownload").click();
+}
+$("collageOpen").onclick=openCollage;$("collageClose").onclick=closeCollage;
+$("collageLand").onclick=()=>setCollageMode(L);$("collageSea").onclick=()=>setCollageMode(S);$("collageBoth").onclick=()=>setCollageMode("both");
+$("collageMake").onclick=makeCollage;$("collageSave").onclick=saveCollage;
+$("collageBack").onclick=()=>{releaseCollageImage();collagePage="select";msg("collageStatus","");renderCollage();};
+document.addEventListener("keydown",e=>{
+ if(collageDialog.hidden)return;
+ if(e.key==="Escape"){e.preventDefault();closeCollage();return;}
+ if(e.key!=="Tab")return;
+ const visible=[...collageDialog.querySelectorAll("button, a[href]")].filter(x=>!x.disabled&&!x.closest("[hidden]"));
+ if(!visible.length)return;const first=visible[0],last=visible[visible.length-1];
+ if(e.shiftKey&&(document.activeElement===first||!collageDialog.contains(document.activeElement))){e.preventDefault();last.focus();}
+ else if(!e.shiftKey&&(document.activeElement===last||!collageDialog.contains(document.activeElement))){e.preventDefault();first.focus();}
+});
+
 const adventureStyle=el("style");
 adventureStyle.textContent=`
 #birthdayPanel{position:relative;overflow:hidden;padding:20px 18px!important;color:#fff5e5!important;background:radial-gradient(ellipse at 50% -5%,#805578,#352c56 47%,#172946 100%)!important;border:1px solid #e2bf83!important;box-shadow:0 8px 25px #24304b24}
@@ -357,7 +606,7 @@ const adventurePanel=el("section","panel");adventurePanel.id="adventureTools";
 adventurePanel.innerHTML='<div class="adventure-heading"><h2>⏰ ふたりのタイムスケジュール</h2><button id="planAdd" type="button" class="map-clear">＋ 予定</button></div><div class="adventure-day-actions"><button type="button" id="tripDay1">1/15 誕生日</button><button type="button" id="tripDay2">1/16</button><input type="date" id="planDay" aria-label="予定の日付"></div><p class="adventure-status">日本時間。予約・パスの取得は公式アプリで行って、時間をここに登録しよう。</p><form id="planForm" class="adventure-form" hidden><label>予定名<input id="planTitle" maxlength="100" required placeholder="例：ソアリンのDPA"></label><div class="adventure-grid2"><label>日付<input id="planDate" type="date" required></label><label>パーク<select id="planPark"><option>ランド</option><option>シー</option></select></label><label>開始時間<input id="planStart" type="time" required></label><label>終了時間（任意）<input id="planEnd" type="time"></label></div><label>種類<select id="planCategory"><option>DPA</option><option>プライオリティパス</option><option>レストラン予約</option><option>ショー・パレード</option><option>集合・休憩</option><option>その他</option></select></label><label>メモ<textarea id="planNote" maxlength="1500" placeholder="集合場所、予約内容など"></textarea></label><div class="adventure-form-buttons"><button type="submit">予定を保存</button><button type="button" class="map-clear" id="planCancel">キャンセル</button></div></form><p id="planMessage" class="adventure-error" role="status"></p><div id="planList" class="adventure-list"></div>';
 const listSection=$("itemsList").closest("section");listSection.before(adventurePanel,nextPanel);
 const albumPanel=el("section","panel");albumPanel.id="albumPanel";
-albumPanel.innerHTML='<div class="adventure-heading"><h2>📷 ふたりの思い出アルバム</h2><button type="button" id="memoryAdd" class="map-clear">＋ 思い出</button></div><label>日付で絞り込み<select id="albumDay"><option value="">すべての思い出</option><option value="2027-01-15">1/15 誕生日</option><option value="2027-01-16">1/16</option></select></label><form id="memoryForm" class="adventure-form" hidden><label>タイトル<input id="memoryTitle" maxlength="100" required placeholder="例：初めて一緒にソアリン！"></label><div class="adventure-grid2"><label>日付<input id="memoryDate" type="date" required></label><label>パーク<select id="memoryPark"><option>ランド</option><option>シー</option></select></label></div><label>達成した項目（任意）<select id="memoryLinked"></select></label><label>思い出メモ<textarea id="memoryNote" maxlength="1500" placeholder="ふたりの感想を残そう♡"></textarea></label><label>写真（任意・1枚）<input id="memoryPhoto" type="file" accept="image/*"></label><label id="removePhotoLabel" hidden><input id="removePhoto" type="checkbox"> 保存済み写真を削除</label><p class="adventure-status">写真は共有ルームに圧縮して保存します。原本はiPhoneの写真アプリに残してね。</p><div class="adventure-form-buttons"><button type="submit">思い出を保存</button><button type="button" id="memoryCancel" class="map-clear">キャンセル</button></div></form><p id="memoryMessage" class="adventure-error" role="status"></p><div id="memoryGrid" class="album-grid"></div><button id="moreMemories" type="button" class="map-clear" hidden>もっと見る</button><p class="adventure-status">共有ルーム内でのみ閲覧できるように保存します。新しい予定・思い出は約15秒ごとに自動更新。</p>';
+albumPanel.innerHTML='<div class="adventure-heading"><h2>📷 ふたりの思い出アルバム</h2><button type="button" id="memoryAdd" class="map-clear">＋ 思い出</button></div><label>日付で絞り込み<select id="albumDay"><option value="">すべての思い出</option><option value="2027-01-15">1/15 誕生日</option><option value="2027-01-16">1/16</option></select></label><form id="memoryForm" class="adventure-form" hidden><label>タイトル<input id="memoryTitle" maxlength="100" required placeholder="例：初めて一緒にソアリン！"></label><div class="adventure-grid2"><label>日付<input id="memoryDate" type="date" required></label><label>パーク<select id="memoryPark"><option>ランド</option><option>シー</option></select></label></div><label>写真を飾るエリア（任意）<select id="memoryArea"></select></label><p class="adventure-status">選んだエリアに写真と思い出が表示されます。</p><label>達成した項目（任意）<select id="memoryLinked"></select></label><label>思い出メモ<textarea id="memoryNote" maxlength="1500" placeholder="ふたりの感想を残そう♡"></textarea></label><label>写真（任意・1枚）<input id="memoryPhoto" type="file" accept="image/*"></label><label id="removePhotoLabel" hidden><input id="removePhoto" type="checkbox"> 保存済み写真を削除</label><p class="adventure-status">写真は共有ルームに圧縮して保存します。原本はiPhoneの写真アプリに残してね。</p><div class="adventure-form-buttons"><button type="submit">思い出を保存</button><button type="button" id="memoryCancel" class="map-clear">キャンセル</button></div></form><p id="memoryMessage" class="adventure-error" role="status"></p><div id="memoryGrid" class="album-grid"></div><button id="moreMemories" type="button" class="map-clear" hidden>もっと見る</button><p class="adventure-status">共有ルーム内でのみ閲覧できるように保存します。新しい予定・思い出は約15秒ごとに自動更新。</p>';
 const birthdayBtn=el("button","birthday-preview-btn","🎂 誕生日演出を試す");birthdayBtn.id="birthdayPreviewButton";birthdayBtn.type="button";
 mapPanel.after(albumPanel,birthdayBtn);
 const lightbox=el("div","adventure-lightbox");lightbox.hidden=true;lightbox.innerHTML='<img id="adventureFullPhoto" alt="思い出の写真"><button type="button" id="adventureClosePhoto">閉じる</button>';document.body.append(lightbox);
@@ -411,7 +660,7 @@ function renderNext(){
   });box.append(group);
  }
 }
-$("nextArea").onchange=()=>{nextArea=$("nextArea").value;renderNext();};$("nextMap").onclick=()=>{showDesignView("map",false);mapPanel.scrollIntoView({behavior:"smooth",block:"start"});};
+$("nextArea").onchange=()=>{nextArea=$("nextArea").value;renderNext();};$("nextMap").onclick=()=>{setMapMode("plan");showDesignView("map",false);mapPanel.scrollIntoView({behavior:"smooth",block:"start"});};
 function setAdventureDay(d){if(!d)return;adventureDay=d;$("planDay").value=d;for(let i=0;i<2;i++)$("tripDay"+(i+1)).classList.toggle("active",d===TRIP_DAYS[i]);renderPlan();renderNext();}
 $("tripDay1").onclick=()=>setAdventureDay(TRIP_DAYS[0]);$("tripDay2").onclick=()=>setAdventureDay(TRIP_DAYS[1]);$("planDay").onchange=()=>setAdventureDay($("planDay").value);
 function openPlan(row){
@@ -440,12 +689,16 @@ function linkedOptions(current){
  const titles=[...new Set(items.filter(x=>x.done).map(x=>x.name).filter(x=>x.length<=120))];if(current&&!titles.includes(current))titles.push(current);
  for(const title of titles){const option=el("option","",title);option.value=title;select.append(option);}select.value=current||"";
 }
-function openMemory(row=null,item=null){
+function openMemory(row=null,item=null,location=null){
  if(!adventureAvailable){designToast("共有アルバムを読み込めません。");return;}
  showDesignView("album",false);
- memoryEdit=row?.id||null;$("memoryTitle").value=row?.title||item?.name||"";$("memoryDate").value=row?.entry_date||(TRIP_DAYS.includes(japanNow().date)?japanNow().date:adventureDay);$("memoryPark").value=row?.park||(item?effectivePark(item):park);linkedOptions(row?.linked_item||item?.name||"");$("memoryNote").value=row?.note||"";$("memoryPhoto").value="";$("removePhoto").checked=false;$("removePhotoLabel").hidden=!row?.has_photo;$("memoryMessage").textContent="";$("memoryForm").hidden=false;albumPanel.scrollIntoView({behavior:"smooth",block:"start"});
+ memoryReturn=location;memoryEdit=row?.id||null;$("memoryTitle").value=row?.title||item?.name||(location?location.area+"の思い出":"");$("memoryDate").value=row?.entry_date||(TRIP_DAYS.includes(japanNow().date)?japanNow().date:adventureDay);$("memoryPark").value=row?.park||location?.park||(item?effectivePark(item):park);
+ const itemAreas=item?[...new Set(itemLocations(item).map(l=>l.area))]:[];
+ setMemoryAreas($("memoryPark").value,row?memoryArea(row):location?.area||(itemAreas.length===1?itemAreas[0]:""));
+ linkedOptions(row?.linked_item||item?.name||"");$("memoryNote").value=row?.note||"";$("memoryPhoto").value="";$("removePhoto").checked=false;$("removePhotoLabel").hidden=!row?.has_photo;$("memoryMessage").textContent="";$("memoryForm").hidden=false;albumPanel.scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("memoryAdd").onclick=()=>openMemory();$("memoryCancel").onclick=()=>{$("memoryForm").hidden=true;memoryEdit=null;$("memoryPhoto").value="";};
+$("memoryAdd").onclick=()=>openMemory();$("memoryCancel").onclick=()=>{const back=memoryReturn;memoryReturn=null;$("memoryForm").hidden=true;memoryEdit=null;$("memoryPhoto").value="";if(back)returnFromMapMemory(back.park,back.area);};
+$("memoryPark").onchange=()=>setMemoryAreas($("memoryPark").value);
 $("albumDay").onchange=()=>{albumDay=$("albumDay").value;albumLimit=8;renderAlbum();};
 $("moreMemories").onclick=()=>{albumLimit+=8;renderAlbum();};
 async function compressPhoto(file){
@@ -470,28 +723,37 @@ function photoFor(row){
  const promise=(async()=>{const{data,error}=await sb.from(ADVENTURE_TABLE).select("photo_data").eq("id",row.id).eq("room_id",rid).maybeSingle();if(error||scope!==adventureScope||!data?.photo_data?.startsWith("data:image/jpeg;base64,"))return null;return data.photo_data;})().catch(()=>null);
  photos.set(key,promise);promise.then(value=>{if(!value&&photos.get(key)===promise)photos.delete(key);});return promise;
 }
+function memoryCard(x,edit,remove,compact=false,isCover=false){
+ const card=el("div","album-card"+(compact?" map-memory-card":""));
+ if(x.has_photo){
+  const holder=el("div","album-placeholder","📷");
+  card.append(holder);const scope=adventureScope;
+  photoFor(x).then(src=>{
+   if(scope!==adventureScope||!holder.isConnected)return;
+   if(!src){holder.textContent="写真を取得できません";return;}
+   const img=el("img","album-photo");img.alt=x.title;img.src=src;img.loading="lazy";
+   const b=button("",()=>{$("adventureFullPhoto").src=src;lightbox.hidden=false;},"album-photo-button");b.setAttribute("aria-label",x.title+"の写真を拡大");b.append(img);holder.replaceWith(b);
+  });
+ }else card.append(el("div","album-placeholder","♡"));
+ card.append(el("strong","",x.title),el("span","adventure-meta",prettyDate(x.entry_date)+(compact?"":" ・ "+x.park)));
+ if(compact&&x.has_photo){
+  const fixed=isCover&&!!x.done;
+  const choose=button(fixed?"✓ マップに表示中":isCover?"この写真を固定":"この写真を飾る",()=>selectMapCover(x),"map-cover-select");
+  choose.setAttribute("aria-pressed",String(fixed));choose.disabled=coverBusy||fixed;card.append(choose);
+ }
+ const details=compact?el("details","memory-card-details"):card;
+ if(compact){details.append(el("summary","","詳細・編集"));card.append(details);}
+ const area=memoryArea(x);if(area&&!compact)details.append(el("span","adventure-meta","📍 "+area));
+ if(x.linked_item)details.append(el("span","adventure-meta","✓ "+x.linked_item));
+ if(x.note)details.append(el("p","adventure-note",x.note));
+ const btns=el("div","adventure-row-actions");btns.append(button("編集",edit),button("削除",remove));details.append(btns);return card;
+}
 function renderAlbum(){
  const grid=$("memoryGrid");grid.replaceChildren();$("moreMemories").hidden=true;
  if(!adventureAvailable){empty(grid,adventureError||"共有アルバムを読み込み中…");return;}
  const rows=adventureRows.filter(x=>x.kind==="memory"&&(!albumDay||x.entry_date===albumDay)).sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at)));
  if(!rows.length){empty(grid,"まだ写真や思い出はありません。ふたりの記録を残そう♡");return;}
- for(const x of rows.slice(0,albumLimit)){
-  const card=el("div","album-card");
-  if(x.has_photo){
-   const holder=el("div","album-placeholder","📷");
-   card.append(holder);const scope=adventureScope;
-   photoFor(x).then(src=>{
-    if(scope!==adventureScope||!holder.isConnected)return;
-    if(!src){holder.textContent="写真を取得できません";return;}
-    const img=el("img","album-photo");img.alt=x.title;img.src=src;
-    const b=button("",()=>{$("adventureFullPhoto").src=src;lightbox.hidden=false;},"album-photo-button");b.setAttribute("aria-label",x.title+"の写真を拡大");b.append(img);holder.replaceWith(b);
-   });
-  }else card.append(el("div","album-placeholder","♡"));
-  card.append(el("strong","",x.title),el("span","adventure-meta",prettyDate(x.entry_date)+" ・ "+x.park));
-  if(x.linked_item)card.append(el("span","adventure-meta","✓ "+x.linked_item));
-  if(x.note)card.append(el("p","adventure-note",x.note));
-  const btns=el("div","adventure-row-actions");btns.append(button("編集",()=>openMemory(x)),button("削除",()=>removeEntry(x,"memoryMessage")));card.append(btns);grid.append(card);
- }
+ for(const x of rows.slice(0,albumLimit))grid.append(memoryCard(x,()=>openMemory(x),()=>removeEntry(x,"memoryMessage")));
  $("moreMemories").hidden=rows.length<=albumLimit;
 }
 async function writeEntry(kind,id,payload,messageId){
@@ -516,15 +778,18 @@ $("planForm").onsubmit=async e=>{
 };
 $("memoryForm").onsubmit=async e=>{
  e.preventDefault();const id=memoryEdit,scope=adventureScope,title=$("memoryTitle").value.trim(),date=$("memoryDate").value,submit=$("memoryForm").querySelector('[type="submit"]');if(!title||!date){msg("memoryMessage","タイトルと日付を入れてね。");return;}
- const payload={title,entry_date:date,park:$("memoryPark").value,category:"思い出",note:$("memoryNote").value,linked_item:$("memoryLinked").value};const file=$("memoryPhoto").files?.[0];submit.disabled=true;msg("memoryMessage",file?"写真を圧縮して保存中…":"保存中…");
+ const back=memoryReturn,area=$("memoryArea").value;
+ const payload={title,entry_date:date,park:$("memoryPark").value,category:memoryCategory($("memoryPark").value,$("memoryArea").value),note:$("memoryNote").value,linked_item:$("memoryLinked").value};const file=$("memoryPhoto").files?.[0];
+ const previous=adventureRows.find(r=>r.id===id&&r.kind==="memory");if(previous?.done&&(previous.park!==payload.park||previous.category!==payload.category||($("removePhoto").checked&&!file)))payload.done=false;
+ submit.disabled=true;msg("memoryMessage",file?"写真を圧縮して保存中…":"保存中…");
  try{if(file)payload.photo_data=await compressPhoto(file);else if($("removePhoto").checked||!id)payload.photo_data=null;if(scope!==adventureScope)return;
- if(await writeEntry("memory",id,payload,"memoryMessage")){$("memoryForm").hidden=true;memoryEdit=null;$("memoryPhoto").value="";albumDay="";$("albumDay").value="";albumLimit=8;renderAlbum();}
+ if(await writeEntry("memory",id,payload,"memoryMessage")){$("memoryForm").hidden=true;memoryEdit=null;memoryReturn=null;$("memoryPhoto").value="";albumDay="";$("albumDay").value="";albumLimit=8;renderAlbum();if(back)returnFromMapMemory(payload.park,area||back.area);}
  }catch(e){if(scope===adventureScope)msg("memoryMessage",e.message);}finally{submit.disabled=false;}
 };
 function clearAdventure(){
- adventureScope++;adventureSeq++;adventureBusy=false;adventureRows=[];adventureAvailable=false;adventureError="";photos.clear();planEdit=null;memoryEdit=null;albumLimit=8;albumDay="";$("albumDay").value="";$("planForm").hidden=true;$("memoryForm").hidden=true;$("memoryPhoto").value="";msg("planMessage","");msg("memoryMessage","");closePhoto();birthdayPreview=false;renderExtra();
+ closeCollage();coverBusy=false;adventureScope++;adventureSeq++;adventureBusy=false;adventureRows=[];adventureAvailable=false;adventureError="";photos.clear();planEdit=null;memoryEdit=null;memoryReturn=null;mapMemoryLimit=6;mapMode="plan";albumLimit=8;albumDay="";$("albumDay").value="";$("planForm").hidden=true;$("memoryForm").hidden=true;$("memoryPhoto").value="";msg("planMessage","");msg("memoryMessage","");closePhoto();birthdayPreview=false;renderExtra();
 }
-function renderExtra(){renderBirthday();renderPlan();renderNext();renderAlbum();}
+function renderExtra(){renderBirthday();renderPlan();renderNext();renderAlbum();renderMap();refreshCollageAfterSync();}
 async function loadAdventure(){
  if(!room||!user)return;
  const rid=room.id,scope=adventureScope,seq=++adventureSeq;
@@ -667,6 +932,69 @@ button.secondary:hover,.small-btn:hover,.map-clear:hover,.map-jump:hover{backgro
 .magic-pin{background:#584368!important;color:#fff2d8!important}
 .magic-pin.food{background:#9c4e6b!important;color:white!important}
 .magic-pin.complete{background:#587264!important;color:white!important}
+/* Two mutually exclusive map views. No photo badges in itinerary view. */
+.map-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#f0ebe4;border:1px solid #e6ded2;border-radius:13px;padding:4px;margin:8px 0 8px}
+.map-mode-switch button{display:flex!important;align-items:center;justify-content:center;gap:6px;min-height:43px!important;min-width:0!important;border-radius:10px!important;margin:0!important;padding:8px 4px!important;font-size:12px!important;line-height:1.2!important;font-weight:750!important;white-space:normal!important;background:transparent!important;color:#6b6170!important;border:1px solid transparent!important;box-shadow:none!important}
+.map-mode-switch button span{font-size:18px;font-weight:400}
+.map-mode-switch button[aria-pressed=true]{background:#fffdf8!important;border-color:#e7dacb!important;color:#514264!important;box-shadow:0 2px 5px #4d3f4c12!important}
+.map-context{display:flex;flex-direction:column;gap:3px;margin:0 0 9px}
+.map-context .map-sub{margin:0!important;font-size:12px}
+.map-context .map-legend2{font-size:10px!important;gap:12px!important;margin:2px 0!important}
+.map-memory-progress{font-size:11px;color:#8a6d55;font-weight:650;margin:2px 0 0}
+#magic-panel[data-map-mode=memory] .map-memory-progress:empty{display:none}
+#magic-panel .magic-atlas[data-mode=memory]{background:radial-gradient(ellipse at 52% 50%,#4c5273 0,#343753 48%,#222940 100%)!important;grid-template-rows:repeat(4,minmax(103px,auto))!important;gap:7px!important}
+#magic-panel .magic-atlas[data-mode=memory]:before{background-size:47px 47px,67px 61px;opacity:.45}
+#magic-panel .magic-atlas[data-mode=memory] .atlas-decoration{font-size:14px;color:#c7b899;opacity:.85}
+#magic-panel .magic-atlas[data-mode=memory] .atlas-decoration small{font-size:9px;color:#cabba3}
+#magic-panel .magic-area.memory-area{display:grid!important;grid-template-rows:minmax(56px,1fr) minmax(27px,auto);gap:4px!important;align-items:stretch!important;justify-items:stretch!important;justify-content:stretch!important;min-width:0!important;min-height:103px!important;padding:5px 5px 3px!important;border:1px solid #d5ba91!important;border-radius:9px!important;background:#fffaf0!important;color:#3c3554!important;box-shadow:0 3px 8px #12172b55!important;overflow:hidden}
+#magic-panel .memory-area.active{border:1px solid #f7d88e!important;outline:2px solid #edc77e;outline-offset:1px;z-index:3}
+#magic-panel .memory-area .area-name{align-self:center;font-size:10px!important;line-height:1.25!important;font-weight:720!important;color:#463e56!important;overflow-wrap:anywhere;white-space:normal}
+.map-photo-frame{position:relative;display:grid;place-items:center;min-width:0;min-height:56px;border:1px dashed #d6c4b7;border-radius:5px;background:#eee5dc;overflow:hidden}
+.map-photo-placeholder{font-size:22px;line-height:1;color:#ac9296;font-weight:400}
+.map-cover-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
+#magic-panel .magic-area.memory-area.has-memory-photo{grid-template-rows:minmax(80px,1fr);padding:4px!important;gap:0!important}
+.memory-area.has-memory-photo .map-photo-frame{border:0;background:#eaded3;min-height:0;height:100%;width:100%;border-radius:5px}
+.memory-area.has-memory-photo .map-cover-photo{opacity:1}
+.memory-area.has-memory-photo .map-photo-placeholder{opacity:0}
+.memory-pin{position:absolute;top:3px;right:3px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#fffbf0ed;color:#5f4764;font-size:10px;font-weight:800;line-height:1}
+.collage-launch{margin:10px 0 0}
+#collageOpen{display:block;width:100%;min-height:44px!important;border-radius:11px!important;background:linear-gradient(120deg,#384563,#644765)!important;color:#fff2d8!important;border:1px solid #cbb18a!important;font-size:13px!important;font-weight:750!important}
+body.collage-open{overflow:hidden!important}
+.collage-dialog{position:fixed;inset:0;z-index:2200;background:#20243bb8;display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
+.collage-sheet{width:min(100%,580px);height:min(100%,calc(100dvh - env(safe-area-inset-top,0px)));max-height:100%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:17px 17px calc(23px + env(safe-area-inset-bottom,0px));background:#fffaf3;color:#303b57;border-radius:22px 22px 0 0;box-shadow:0 -8px 42px #19192f50}
+.collage-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.collage-header h2{font-family:Georgia,"Hiragino Mincho ProN",serif;font-size:21px!important;line-height:1.3;margin:0!important;color:#34415e}
+#collageClose{padding:0!important;min-width:42px!important;min-height:42px!important;background:#eee6dc!important;color:#5b4c62!important;border:0!important;border-radius:50%!important;font-size:25px!important;font-weight:400!important}
+.collage-segments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-radius:12px;padding:4px;background:#eee6de}
+.collage-segments button{min-height:41px!important;padding:6px 3px!important;background:transparent!important;color:#65576d!important;border:1px solid transparent!important;border-radius:9px!important;font-size:13px!important}
+.collage-segments button[aria-pressed=true]{background:#fffdf8!important;color:#5e4164!important;border-color:#e6d8c8!important;box-shadow:0 2px 7px #42304714}
+.collage-help{font-size:12px;line-height:1.5;color:#746b7a;margin:10px 0}
+.collage-count{font-size:13px;font-weight:800;color:#72556c;margin:8px 0}
+.collage-secondary{min-height:40px!important;font-size:12px!important;background:#f1e9df!important;color:#65566b!important;border:1px solid #e5d9cc!important;border-radius:9px!important;padding:8px 11px!important;margin:6px 0 9px!important}
+.collage-primary{width:100%!important;background:linear-gradient(125deg,#394866,#75526d)!important;color:#fff7e8!important;border:1px solid #c9a96e!important;border-radius:11px!important;min-height:46px!important;font-size:14px!important;font-weight:800!important;margin:12px 0 0!important;padding:9px 12px!important}
+.collage-primary:disabled{opacity:.55!important}
+.collage-preview-img{display:block;width:100%;max-height:58dvh;object-fit:contain;background:#eee5db;border-radius:10px;border:1px solid #e9dbca}
+.collage-save-actions{display:grid;gap:8px}
+.collage-download{display:block;text-align:center;min-height:42px;line-height:42px;border:1px solid #d9cbbd;border-radius:10px;background:#fffdf9;color:#5e4968;font-size:13px;font-weight:700;text-decoration:none}
+.collage-status{font-size:12px;color:#985577;line-height:1.45;margin:10px 0}
+.collage-status:empty{display:none}
+.collage-empty{font-size:12px;color:#756b78;padding:10px}
+.map-memory-panel{margin-top:11px;padding:12px;border-radius:13px;background:#fffdf9;border:1px solid #e7dfd1;color:#514661}
+.map-memory-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px}
+.map-memory-title{font-size:14px;font-weight:800;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.map-memory-add{background:#76516e!important;color:white!important;border:0!important;font-size:12px!important;padding:8px 12px!important;min-height:40px!important;white-space:nowrap!important}
+.map-memory-hint{font-size:12px;line-height:1.55;margin:6px 0 1px;color:#736273}
+.map-memory-grid{margin-top:9px!important}
+.map-memory-card{box-shadow:none!important}
+.map-memory-card strong{line-height:1.4!important;font-size:12px!important}
+.map-cover-select{width:100%!important;min-height:38px!important;white-space:normal!important;line-height:1.25!important;padding:7px 3px!important;margin-top:7px!important;background:#f1e7ec!important;color:#71516d!important;border:1px solid #e5d2de!important;border-radius:8px!important;font-size:11px!important;font-weight:750!important}
+.map-cover-select[aria-pressed=true]{background:#647661!important;color:#fffaf0!important;border-color:#647661!important;opacity:1!important}
+.memory-card-details{border-top:1px solid #eee6de;margin-top:7px;padding-top:6px;font-size:11px;color:#766a79}
+.memory-card-details summary{cursor:pointer;min-height:30px;line-height:30px;user-select:none}
+.memory-card-details .adventure-row-actions{display:flex;flex-wrap:wrap;gap:5px}
+.map-memory-panel .adventure-error:empty{display:none}
+@media(max-width:360px){#magic-panel .magic-area.memory-area{padding:4px 3px 2px!important}.map-mode-switch button{font-size:11px!important}.map-mode-switch button span{font-size:16px}}
+@media(min-width:520px){#magic-panel .magic-atlas[data-mode=memory]{grid-template-rows:repeat(4,minmax(126px,auto))!important}#magic-panel .memory-area .area-name{font-size:12px!important}.map-photo-frame{min-height:75px}}
 .map-result{border:1px solid #e6dac9!important;background:#fff!important;border-radius:14px!important;padding:12px!important}
 .map-result-row strong{font-size:14px!important;color:#34425d!important}
 .adventure-row{padding:13px 11px!important;grid-template-columns:65px minmax(0,1fr)!important;box-shadow:0 3px 8px #26314309}
@@ -706,6 +1034,8 @@ body:has(#planner:not([hidden])) footer{display:none!important}
 .magic-alert{display:block;position:fixed;z-index:160;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 28px),620px);padding:11px 15px;border:1px solid #d6b4a6;border-radius:12px;background:#fff6ee;box-shadow:0 5px 28px #342d4933;color:#8b3e45;font-size:12px;overflow-wrap:anywhere}
 @media(max-width:350px){main{padding-left:9px!important;padding-right:9px!important}.panel{padding:12px!important}.magic-palace{right:9px;transform:scale(.84);transform-origin:bottom right}.magic-shortcut{grid-template-columns:29px 1fr;gap:5px;padding:8px 6px!important}.magic-short-icon{width:29px;height:34px;font-size:19px}.magic-shortcut strong{font-size:12px}}
 @media(min-width:560px){header.hero.magic-hero{min-height:240px;padding:35px 40px!important}.magic-hero .hero-title{font-size:50px!important}.magic-palace{transform:scale(1.5);transform-origin:bottom right;right:32px;bottom:27px}.magic-moon{right:64px;top:26px}.magic-hero.magic-compact{min-height:80px;padding:12px 26px!important}.magic-hero.magic-compact .hero-title{font-size:28px!important}.magic-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}.magic-shortcut{grid-template-columns:1fr;gap:6px}.magic-area .area-name{font-size:12px!important}}
+header.hero.magic-hero{padding-top:calc(25px + env(safe-area-inset-top,0px))!important}
+header.hero.magic-hero.magic-compact{padding:calc(12px + env(safe-area-inset-top,0px)) 21px 15px!important;min-height:calc(80px + env(safe-area-inset-top,0px))!important}
 @media(prefers-reduced-motion:reduce){.magic-star,.magic-shoot{animation:none!important}.magic-shortcut,.magic-account>summary:after,#progressBar{transition:none!important;transform:none!important}}
 `;
 document.head.append(designCSS);
@@ -785,7 +1115,7 @@ async function loadItems(){
  const {data,error}=await sb.from("disney_items").select("*").eq("room_id",rid).order("created_at");
  if(seq!==loadSeq||room?.id!==rid)return;
  if(error){setStatus(error,"リスト取得エラー: ");return;}
- items=data||[];render();
+ const next=data||[];if(JSON.stringify(next)!==JSON.stringify(items)){items=next;render();}
 }
 async function activateRoom(data,epoch=authEpoch){
  const r=Array.isArray(data)?data[0]:data;
