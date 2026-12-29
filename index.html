@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#182b50">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Disney Together">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Disney Together</title>
+</head>
+<body>
+  <header class="hero">
+    <div class="eyebrow">✦ OUR MAGICAL DAY ✦</div>
+    <h1>Disney Together</h1>
+    <p>ふたりの「行きたい」を、ひとつに。</p>
+    <div class="sparkles">✧　🏰　✧</div>
+  </header>
+
+  <main>
+    <section id="authPanel" class="panel">
+      <h2>ふたりのプランに接続</h2>
+      <p class="muted">メールアドレスでログインして、プランを作成するか招待コードで参加します。</p>
+      <label>メールアドレス<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label>パスワード<input id="password" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
+      <div class="button-row">
+        <button id="signupBtn" class="secondary">新規登録</button>
+        <button id="loginBtn">ログイン</button>
+      </div>
+      <p id="authMessage" class="message"></p>
+    </section>
+
+    <section id="appPanel" hidden>
+      <div class="panel account-row">
+        <div><div class="muted small">SIGNED IN</div><strong id="userLabel"></strong></div>
+        <button id="logoutBtn" class="text-button">ログアウト</button>
+      </div>
+
+      <section id="roomPanel" class="panel">
+        <h2>ふたりのルーム</h2>
+        <div id="roomInfo" class="room-info" hidden>
+          <span>招待コード</span><strong id="inviteCode"></strong><button id="copyCodeBtn" class="small-btn">コピー</button>
+        </div>
+        <div class="button-row">
+          <button id="createRoomBtn">新しいルームを作る</button>
+        </div>
+        <div class="join-row">
+          <input id="joinCode" placeholder="相手から届いた招待コード">
+          <button id="joinRoomBtn" class="secondary">参加</button>
+        </div>
+        <p id="roomMessage" class="message"></p>
+      </section>
+
+      <section id="planner" hidden>
+        <nav class="park-tabs">
+          <button class="park-tab active" data-park="ランド">🏰 ランド</button>
+          <button class="park-tab" data-park="シー">🌊 シー</button>
+        </nav>
+
+        <section class="panel progress-panel">
+          <div class="progress-head"><h2>Today's Adventure</h2><strong id="progressPercent">0%</strong></div>
+          <div class="progress-track"><div id="progressBar"></div></div>
+          <p id="progressText" class="muted small"></p>
+          <div class="stats">
+            <div><b id="foodCount">0/0</b><span>🍿 フード</span></div>
+            <div><b id="rideCount">0/0</b><span>🎢 アトラクション</span></div>
+            <div><b id="spotCount">0/0</b><span>✨ スポット</span></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><h2>行きたいリスト</h2><button id="showAddBtn" class="small-btn">＋ 追加</button></div>
+          <form id="addForm" hidden>
+            <label>カテゴリ<select id="itemType"><option>フード</option><option>アトラクション</option><option>スポット</option><option>ショップ</option></select></label>
+            <label>名前<input id="itemName" required maxlength="90" placeholder="例：ミッキーワッフル"></label>
+            <label>場所・エリア<input id="itemPlace" maxlength="120" placeholder="例：ワールドバザール"></label>
+            <label class="check-label"><input id="itemPriority" type="checkbox"> ⭐ 絶対行きたい</label>
+            <button type="submit">リストに追加</button>
+          </form>
+          <div class="filters">
+            <button class="filter active" data-filter="すべて">すべて</button>
+            <button class="filter" data-filter="フード">🍿 フード</button>
+            <button class="filter" data-filter="アトラクション">🎢 乗り物</button>
+            <button class="filter" data-filter="スポット">✨ スポット</button>
+            <button class="filter" data-filter="ショップ">🛍️ ショップ</button>
+          </div>
+          <label class="check-label priority-filter"><input id="priorityOnly" type="checkbox"> 絶対行きたいものだけ</label>
+          <div id="itemsList" class="items-list"></div>
+        </section>
+        <p class="footnote">※店舗・販売状況・営業時間・待ち時間は変更されることがあります。当日は東京ディズニーリゾート公式アプリでも確認してね。</p>
+      </section>
+    </section>
+  </main>
+  <footer>✦ Made for two dreamers ✦</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
