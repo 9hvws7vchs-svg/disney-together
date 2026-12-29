@@ -1,5 +1,5 @@
-// Disney Together v10: network-first so new releases replace the previous cached app.
-const CACHE="disney-together-v10";
+// Disney Together v11: network-first so new releases replace the previous cached app.
+const CACHE="disney-together-v11";
 const CORE=["./","./index.html","./styles.css","./app.js","./config.js","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);

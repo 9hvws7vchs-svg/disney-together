@@ -1,4 +1,4 @@
-/* Disney Together - Ver.10: choose shared map cover directly in each area and export the map. Existing v4 Supabase schema; no migration required. */
+/* Disney Together - Ver.11: trip-day operating schedule and expanded food catalog. Existing v4 Supabase schema; no migration required. */
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -49,11 +49,15 @@ addFacilities(S,"メディテレーニアンハーバー",B,["エンポーリオ
 addFacilities(S,"アメリカンウォーターフロント",B,["マクダックス・デパートメントストア","アーント・ペグズ・ヴィレッジストア"]);
 for(const [p,areas] of Object.entries(areaDefs)) for(const [name] of areas) if(!facilities.some(x=>x.park===p&&x.name===name))addFacilities(p,name,H,[name]);
 
+addFacilities(L,"トゥーンタウン",R,["トゥーンパーク"]);
+addFacilities(S,"メディテレーニアンハーバー",R,[["フォートレス・エクスプロレーション“ザ・レオナルドチャレンジ”","レオナルドチャレンジ"]]);
+addFacilities(S,"マーメイドラグーン",R,[["マーメイドラグーンシアター","キング・トリトンのコンサート","マーメイドシアター"]]);
+for(const f of facilities.filter(f=>f.name.includes("エレクトリックレールウェイ")))f.aliases.push("エレクトリックレールウェイ","ディズニーシー・エレクトリックレールウェイ","レールウェイ");
 const foods=[];
 function food(name,aliases,rows,url){foods.push({name,aliases,locations:rows.map(([park,area,store])=>({park,area,store,url:typeof url==="function"?url(park):url}))});}
-const popcornURL=p=>TDR+base(p)+"/food/popcorn_taste.html";
+const popcornURL=p=>TDR+base(p)+"/food/popcorn_taste/";
 const wagon=s=>"ポップコーンワゴン（"+s+"）";
-const popcorn=(flavor,aliases,rows)=>food("ポップコーン "+flavor+"味",[flavor,flavor+"ポップコーン",flavor+"味ポップコーン","ポップコーン"+flavor,...aliases],rows,popcornURL);
+const popcorn=(flavor,aliases,rows)=>food("ポップコーン "+flavor+"味",[flavor,flavor+"ポップコーン",flavor+"味ポップコーン","ポップコーン"+flavor,...aliases,...aliases.map(a=>"ポップコーン"+a),...aliases.map(a=>a+"ポップコーン")],rows,popcornURL);
 popcorn("キャラメル",["キャラメル味"],[
 [L,"ワールドバザール",wagon("スウィートハート・カフェ前")],[L,"アドベンチャーランド",wagon("カフェ・オーリンズ前")],[L,"ウエスタンランド",wagon("カウボーイ・クックハウス前")],[L,"ファンタジーランド","ル・プティポッパー"],
 [S,"アメリカンウォーターフロント",wagon("ドックサイドステージ前")],[S,"マーメイドラグーン",wagon("コーヴ・オブ・ワンダー横")]]);
@@ -68,6 +72,8 @@ popcorn("ストロベリーミルフィーユ",[],[[L,"トゥモローランド"
 popcorn("ソルティキャラメル",[],[[L,"トゥモローランド","ビッグポップ"]]);
 popcorn("チェダーチーズ",[],[[L,"トゥモローランド","ビッグポップ"]]);
 popcorn("ガーリックシュリンプ",[],[[S,"アメリカンウォーターフロント",wagon("リドアイル前")],[S,"ファンタジースプリングス",wagon("フェアリー・ティンカーベルのビジーバギー前")]]);
+popcorn("麻辣",["マーラー","マーラー味","麻辣味","マーラーポップコーン"],[[S,"アメリカンウォーターフロント",wagon("リバティ・ランディング・ダイナー前")]]);
+popcorn("トリュフソルト",["トリュフ","トリュフ味"],[[S,"ポートディスカバリー",wagon("ホライズンベイ・レストラン横")]]);
 food("ミッキーワッフル",["ワッフル"],[[L,"ワールドバザール","グレートアメリカン・ワッフルカンパニー"]],TDR+"tdl/restaurant/food/304/");
 food("ギョウザドッグ",["餃子ドッグ","ぎょうざドッグ"],[[L,"アドベンチャーランド","ボイラールーム・バイツ"],[S,"ミステリアスアイランド","ノーチラスギャレー"]],TDR+"food/101/");
 food("リトルグリーンまん",["リトルグリーンマン","グリーンまん"],[[L,"トゥモローランド","ソフトランディング"],[L,"トゥモローランド","パン・ギャラクティック・ピザ・ポート"],[L,"トゥモローランド","プラズマ・レイズ・ダイナー"],[S,"メディテレーニアンハーバー","ザンビーニ・ブラザーズ・リストランテ"],[S,"アメリカンウォーターフロント","ニューヨーク・デリ"],[S,"ロストリバーデルタ","ユカタン・ベースキャンプ・グリル"],[S,"ロストリバーデルタ","ユカタン・ベースキャンプ・グリル（テイクアウトカウンター）"]],TDR+"food/1779/");
@@ -75,7 +81,61 @@ food("ミッキーチュロス（シナモン）",["シナモンチュロス","�
 food("ミッキーチュロス（クッキー＆クリーム）",["クッキークリームチュロス"],[[S,"メディテレーニアンハーバー","ザンビーニ・ブラザーズ・リストランテ"]],TDR+"food/4595/");
 food("スモークターキーレッグ",["ターキーレッグ","ターキー"],[[L,"ウエスタンランド","カウボーイ・クックハウス"],[L,"ウエスタンランド","キャンプ・ウッドチャック・キッチン"],[S,"メディテレーニアンハーバー","リフレスコス"]],TDR+"food/128/");
 
-const foodNorm=s=>norm(s).replace(/の(?=きゃらめる|しょうゆ|みるく|かれー|そると|ぶらっく|はにー|こーん|すとろべりー|そるてぃ|ちぇだー|がーりっく|ぽっぷこーん)/g,"");
+food("チョコレートチュロス",["チョコチュロス","チョコレート味チュロス"],[[L,"アドベンチャーランド","パークサイドワゴン"],[L,"ウエスタンランド","ペコスビル・カフェ"],[S,"アラビアンコースト","オープンセサミ"],[S,"ファンタジースプリングス","ルックアウト・クックアウト"]],p=>TDR+base(p)+"/restaurant/");
+food("クレームブリュレ風チュロス",["ブリュレチュロス","クレームブリュレチュロス","クリームブリュレ"],[[L,"ウエスタンランド","キャンプ・ウッドチャック・キッチン"],[L,"クリッターカントリー","グランマ・サラのキッチン"],[S,"アメリカンウォーターフロント","ドックサイドダイナー"],[S,"アメリカンウォーターフロント","ハドソンリバー・ハーベスト"],[S,"ポートディスカバリー","ベイサイド・テイクアウト"]],TDR+"food/2516/");
+food("ル・フウズ・チュロス（アップルキャラメル）",["アップルキャラメルチュロス","りんごチュロス","アップルチュロス"],[[L,"ファンタジーランド","ラ・タベルヌ・ド・ガストン"],[L,"ファンタジーランド","ル・フウズ"]],TDR+"food/1293/");
+food("デミグラス・チュロス（ポテト）",["ポテトチュロス","デミグラスチュロス"],[[S,"ミステリアスアイランド","リフレッシュメント・ステーション"]],TDR+"food/1334/");
+food("ミッキーチュロス（シナモン）、ストロベリーアイス付き",["アイスチュロス","ストロベリーチュロス"],[[L,"トゥモローランド","トゥモローランド・テラス"]],TDR+"food/4430/");
+food("スペシャルサンデー（ストロベリーソフトクリーム＆チュロス）",["チュロスサンデー","ストロベリーサンデー"],[[L,"ワールドバザール","アイスクリームコーン"]],TDR+"food/5154/");
+food("テリヤキチキンレッグ",["チキンレッグ","照り焼きチキン"],[[L,"アドベンチャーランド","スキッパーズ・ギャレー"]],TDR+"food/16/");
+food("ポークライスロール",["ポークライス","肉巻きおにぎり"],[[L,"ウエスタンランド","ペコスビル・カフェ"],[S,"ロストリバーデルタ","ミゲルズ・エルドラド・キャンティーナ"]],p=>TDR+(p===L?"tdl/restaurant/food/337/":"food/2724/"));
+food("マイクメロンパン（クリーム入り）",["マイクメロンパン","メロンパン"],[[L,"ワールドバザール","スウィートハート・カフェ"],[S,"メディテレーニアンハーバー","マンマ・ビスコッティーズ・ベーカリー"]],TDR+"food/4000/");
+food("チキンとトマトのカルツォーネ",["カルツォーネ"],[[L,"トゥモローランド","パン・ギャラクティック・ピザ・ポート"]],TDR+"food/292/");
+food("ミニーマカロン（ストロベリー）",["マカロン","ミニーマカロン"],[[L,"ワールドバザール","フードブース（トゥモローランド側）"],[L,"クリッターカントリー","グランマ・サラのキッチン"],[L,"トゥーンタウン","ヒューイ・デューイ・ルーイのグッドタイム・カフェ"]],TDR+"food/5142/");
+food("ミニーのリボンパン（チーズクリーム入り）",["リボンパン","ミニーパン"],[[L,"ワールドバザール","スウィートハート・カフェ"],[L,"アドベンチャーランド","ロイヤルストリート・ベランダ"],[L,"ファンタジーランド","マジカルマーケット"]],TDR+"food/5123/");
+food("ホット苺オレ",["ホットいちごオレ","ホットストロベリーオレ"],[[L,"アドベンチャーランド","ザ・ガゼーボ"],[L,"クリッターカントリー","グランマ・サラのキッチン"],[L,"ファンタジーランド","トルバドールタバン"],[L,"トゥモローランド","プラズマ・レイズ・ダイナー"]],TDR+"tdl/restaurant/");
+food("スプリングロール（エッグ＆シュリンプ）",["春巻き","スプリングロール"],[[L,"トゥーンタウン","ヒューイ・デューイ・ルーイのグッドタイム・カフェ"],[L,"トゥーンタウン","ミッキーのトレーラー"]],TDR+"tdl/restaurant/");
+food("ユカタンソーセージドッグ",["ソーセージドッグ"],[[S,"ロストリバーデルタ","エクスペディション・イート"]],TDR+"tds/restaurant/");
+food("ブラックペッパーてりやきチキンロール",["チキンロール","ブラックペッパーチキンロール"],[[S,"アメリカンウォーターフロント","ウォーターサイドテラス"]],TDR+"tds/restaurant/");
+// Official daily calendar snapshot checked 2026-12-30; both requested dates have the same listed attraction closures.
+// A scheduled opening is not live operating status.
+const rideClosures={
+ [L]:["ジャングルクルーズ：ワイルドライフ・エクスペディション","スイスファミリー・ツリーハウス","スプラッシュ・マウンテン","シンデレラのフェアリーテイル・ホール","ピーターパン空の旅","ホーンテッドマンション"],
+ [S]:["ディズニーシー・エレクトリックレールウェイ（アメリカンウォーターフロント）","ディズニーシー・エレクトリックレールウェイ（ポートディスカバリー）","アリエルのプレイグラウンド","マーメイドラグーンシアター","センター・オブ・ジ・アース"]
+};
+const foodClosures={
+ [L]:["フードブース（アドベンチャーランド側）","フレッシュフルーツオアシス","ラ・タベルヌ・ド・ガストン","ル・フウズ","ソフトランディング","パン・ギャラクティック・ピザ・ポート","キャリッジハウス・リフレッシュメント"],
+ [S]:["ウォーターサイドテラス","テディ・ルーズヴェルト・ラウンジ テラス席","リバティ・ランディング・ダイナー","レストラン櫻",wagon("スカットルのスクーター前")]
+};
+const isTripDay=d=>d==="2027-01-15"||d==="2027-01-16";
+const calendarURL=(p,d)=>TDR+base(p)+"/daily/calendar/"+d.replace(/-/g,"");
+const foodLocationClosed=(l,d=visitDay)=>isTripDay(d)&&(foodClosures[l.park]||[]).some(n=>norm(n)===norm(l.store));
+function scheduledRideState(item,d=visitDay){
+ if(!isTripDay(d))return "unknown";
+ const f=match(item.name,R,item.park);
+ const hits=f?[f]:candidates(item.name,R,item.park).filter(x=>x.park===item.park);
+ if(!hits.length)return "unknown";
+ const shut=hits.filter(x=>(rideClosures[x.park]||[]).some(n=>norm(n)===norm(x.name))).length;
+ return shut===hits.length?"closed":f?"planned":"unknown";
+}
+function manualRideKey(item,d=visitDay){return "disney-together:ride-confirm:"+cfg.SUPABASE_URL+":"+room?.id+":"+d+":"+item.id;}
+function manualRideState(item,d=visitDay){
+ if(d!==japanNow().date||!item.id||!room)return "";
+ try{return localStorage.getItem(manualRideKey(item,d))||"";}catch{return "";}
+}
+function saveRideState(item,state){
+ if(visitDay!==japanNow().date||!room||!item.id)return;
+ try{if(state)localStorage.setItem(manualRideKey(item),state);else localStorage.removeItem(manualRideKey(item));}catch{}
+}
+function rideStatus(item,d=visitDay){
+ const manual=manualRideState(item,d),state=scheduledRideState(item,d);
+ if(manual==="open")return {closed:false,confirmed:true,label:"運営中（確認済）"};
+ if(manual==="closed")return {closed:true,confirmed:false,label:"休止中（確認済）"};
+ if(state==="closed")return {closed:true,confirmed:false,label:"休止予定"};
+ if(state==="planned")return {closed:false,confirmed:false,label:"運営予定・当日要確認"};
+ return {closed:false,confirmed:false,label:"運営状況は公式で確認"};
+}
+const foodNorm=s=>norm(s).replace(/の(?=きゃらめる|しょうゆ|みるく|かれー|そると|ぶらっく|はにー|こーん|すとろべりー|そるてぃ|ちぇだー|がーりっく|麻辣|まーらー|とりゅふ|ぽっぷこーん)/g,"");
 const key=(s,t)=>t===F?foodNorm(s):norm(s);
 const names=(x,t)=>[x.name,...x.aliases].map(s=>key(s,t));
 function candidates(query,type,p){
@@ -93,28 +153,29 @@ function match(query,type,p){
  return q.length>=3&&hits.length===1?hits[0]:null;
 }
 function foodMatches(name,p){
- const exact=match(name,F,p);if(exact)return [exact];
  // Broad food wishes intentionally expand to multiple flavors, but never to unrelated dishes.
  const q=norm(name);
  if(q===norm("ポップコーン"))return foods.filter(x=>x.name.startsWith("ポップコーン"));
  if([norm("チュロス"),norm("ミッキーチュロス")].includes(q))return foods.filter(x=>x.name.includes("チュロス"));
- return [];
+ const exact=match(name,F,p);return exact?[exact]:[];
 }
 function effectivePark(item){
  return item.type===F?item.park:(match(item.name,item.type,item.park)?.park||item.park);
 }
 function itemLocations(item){
  if(item.type===F){
-  return foodMatches(item.name,item.park).flatMap(x=>x.locations.filter(l=>l.park===item.park).map(l=>({...l,label:l.store,menu:x.name,id:item.id,type:F,done:item.done})));
+  return foodMatches(item.name,item.park).flatMap(x=>x.locations.filter(l=>l.park===item.park).map(l=>({...l,label:l.store,menu:x.name,id:item.id,type:F,done:item.done,closed:foodLocationClosed(l),statusLabel:foodLocationClosed(l)?"店舗休止予定":"販売候補・当日要確認"})));
  }
- const f=match(item.name,item.type,item.park);
- if(f)return [{park:f.park,area:f.area,label:f.name,id:item.id,type:item.type,done:item.done,url:f.url}];
+ const f=match(item.name,item.type,item.park),status=item.type===R?rideStatus(item):null;
+ if(f)return [{park:f.park,area:f.area,label:f.name,id:item.id,type:item.type,done:item.done,url:f.url,closed:status?.closed,statusLabel:status?.label}];
+ if(item.type===R&&status?.closed){const matches=candidates(item.name,R,item.park).filter(x=>x.park===item.park);if(matches.length)return matches.map(f=>({park:f.park,area:f.area,label:f.name,id:item.id,type:item.type,done:item.done,url:f.url,closed:true,statusLabel:status.label}));}
  const area=areaDefs[item.park]?.find(([a])=>norm(a)===norm(item.place));
- return area?[{park:item.park,area:area[0],label:item.name,id:item.id,type:item.type,done:item.done,url:official(item.park,item.type)}]:[];
+ return area?[{park:item.park,area:area[0],label:item.name,id:item.id,type:item.type,done:item.done,url:official(item.park,item.type),closed:status?.closed,statusLabel:status?.label}]:[];
 }
 const el=(tag,cls,content)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(content!=null)e.textContent=content;return e;};
 const cfg=window.DISNEY_CONFIG||{};
 let sb=null,user=null,room=null,items=[],park=L,filter="すべて",priorityOnly=false,channel=null,focusId=null,focusArea=null,signedInId=null,loadSeq=0,refreshTimer=null,selection=null,authEpoch=0,roomLookup=null,authStarting=true;
+let visitDay="2027-01-15",browseMode="";
 const show=(id,on)=>$(id).hidden=!on;
 // Only store a room identifier, per account and project. Supabase itself stores/refreshes the session.
 // Never save a password, secret key, or invitation code in a separate client-side record.
@@ -165,39 +226,90 @@ styles.textContent=`
 @media(min-width:520px){.magic-atlas{grid-template-rows:repeat(4,93px);gap:10px;padding:18px}.magic-area .area-name{font-size:12px}}
 `;
 document.head.append(styles);
+const statusStyle=el("style");
+statusStyle.textContent=`
+#visitBar{margin:0 0 12px;padding:10px 12px;background:#fffdf8;border:1px solid #e1d6c5;border-radius:14px;color:#303b50}
+#visitBar[hidden],#foodBrowse[hidden]{display:none!important}
+.visit-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700}
+.visit-days,.catalog-buttons{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+.visit-days button,.catalog-buttons button{flex:1;min-width:0;background:#f1e9df!important;color:#383e54!important;border:1px solid #e4d6c5!important;font-size:12px!important;padding:8px 7px!important;border-radius:9px!important}
+.visit-days button[aria-pressed=true],.catalog-buttons button[aria-pressed=true]{background:#344765!important;color:#fff!important;border-color:#344765!important}
+.visit-note{font-size:10px;line-height:1.5;color:#686b79;margin:3px 0 0}
+#visitBar a{font-size:11px;color:#315b80;text-decoration:underline}
+.status-pill{display:inline-block;font-size:10px;font-weight:700;border-radius:20px;background:#e6eee5;color:#365644;padding:4px 7px;margin:4px 4px 4px 0;line-height:1.3}
+.status-pill.closed{background:#e9e5e5;color:#74535a}
+.magic-pin.closed{background:#77717a!important}
+.ride-status-control{font-size:12px!important;max-width:100%;min-height:36px;margin:3px 0 6px}
+#matchChoices{max-height:320px;overflow:auto;overscroll-behavior:contain}
+.item input:disabled{opacity:.4;cursor:not-allowed}
+`;
+document.head.append(statusStyle);
+const visitBar=el("section");visitBar.id="visitBar";
+visitBar.innerHTML='<div class="visit-head"><span>✦ 旅の日付</span><a id="visitOfficial" target="_blank" rel="noopener noreferrer">公式運営カレンダー ↗</a></div><div class="visit-days"><button type="button" data-day="2027-01-15">1/15（金）</button><button type="button" data-day="2027-01-16">1/16（土）</button></div><p class="visit-note" id="visitNote"></p>';
+$("planner").querySelector(".park-tabs").after(visitBar);
+for(const b of visitBar.querySelectorAll("button[data-day]"))b.onclick=()=>{visitDay=b.dataset.day;refreshPreview();render();};
+function renderVisitBar(){
+ const view=$("planner").dataset.view;
+ visitBar.hidden=view==="plan"||view==="album"||(view==="map"&&mapMode==="memory");
+ for(const b of visitBar.querySelectorAll("button[data-day]"))b.setAttribute("aria-pressed",String(b.dataset.day===visitDay));
+ $("visitOfficial").href=calendarURL(park,visitDay);
+ $("visitNote").textContent="12/30確認の公式休止予定。運営・販売の急な変更は当日公式アプリで確認してね。";
+}
+function statusPill(label,closed){return el("span","status-pill"+(closed?" closed":""),label);}
+function storeSummary(rows){const shut=rows.filter(l=>foodLocationClosed(l)).length;return rows.length+"か所"+(shut?"（"+shut+"か所休止予定）":"");}
+
 const originalPlace=$("itemPlace"); if(originalPlace){originalPlace.closest("label").hidden=true;originalPlace.closest("label").style.display="none";originalPlace.disabled=true;}
 $("itemName").placeholder="例：インディージョーンズ、キャラメルポップコーン";
 const preview=el("div","",null);preview.id="placePreview";preview.setAttribute("aria-live","polite");
 const choices=el("div","",null);choices.id="matchChoices";choices.hidden=true;
-$("itemName").closest("label").after(preview,choices);
+const foodBrowse=el("div","catalog-buttons");foodBrowse.id="foodBrowse";
+$("itemName").closest("label").after(foodBrowse,preview,choices);
+function catalogButtons(type){
+ foodBrowse.replaceChildren();foodBrowse.hidden=type!==F&&type!==R;
+ const options=type===F?[["popcorn","🍿 ポップコーン","ポップコーン"],["churros","チュロス","チュロス"],["other","食べ歩き",""]]:type===R?[["rides","🎢 アトラクション一覧",""]]:[];
+ for(const [mode,label,value] of options){
+  const b=el("button","",label);b.type="button";b.setAttribute("aria-pressed",String(browseMode===mode));b.onclick=()=>{browseMode=browseMode===mode?"":mode;selection=null;$("itemName").value=browseMode?value:"";refreshPreview();};foodBrowse.append(b);
+ }
+}
+
 const addStatus=el("p","",null);addStatus.id="addStatus";addStatus.setAttribute("role","status");$("addForm").append(addStatus);
 const mapPanel=el("section","panel");mapPanel.id="magic-panel";
-mapPanel.innerHTML='<div class="map-top"><h2>ふたりの魔法のマップ</h2><button type="button" class="map-clear" id="mapReset" hidden>全体に戻る</button></div><div class="map-mode-switch" role="group" aria-label="マップの表示切替"><button type="button" id="mapPlanMode" aria-pressed="true"><span aria-hidden="true">⌖</span> 行きたい場所</button><button type="button" id="mapPhotoMode" aria-pressed="false"><span aria-hidden="true">▣</span> 思い出マップ</button></div><div class="map-context"><p class="map-sub" id="mapSubtitle"></p><div class="map-legend2" id="mapPinLegend"><span>📍 場所</span><span>🍿 フード</span><span>✓ 達成</span></div><span id="mapMemoryProgress" class="map-memory-progress" hidden></span></div><div id="magicAtlas" class="magic-atlas" aria-label="パークのエリア概略図"></div><div id="collageBar" class="collage-launch" hidden><button type="button" id="collageOpen">✦ 思い出マップを画像保存</button></div><section id="mapMemoryPanel" class="map-memory-panel" aria-label="エリアの思い出"></section><div id="mapResults" class="map-result" aria-live="polite"></div><p class="map-note" id="mapOfficialNote">エリアの位置関係をイメージしたオリジナル概略図です。正確な施設位置・徒歩経路ではありません。フードは2026年12月29日確認の掲載情報で、営業・販売状況は当日公式情報を確認してね。<br><a id="officialMap" target="_blank" rel="noopener noreferrer">公式パークマップ</a> ／ <a id="officialFood" target="_blank" rel="noopener noreferrer">公式フード一覧</a></p>';
+mapPanel.innerHTML='<div class="map-top"><h2>ふたりの魔法のマップ</h2><button type="button" class="map-clear" id="mapReset" hidden>全体に戻る</button></div><div class="map-mode-switch" role="group" aria-label="マップの表示切替"><button type="button" id="mapPlanMode" aria-pressed="true"><span aria-hidden="true">⌖</span> 行きたい場所</button><button type="button" id="mapPhotoMode" aria-pressed="false"><span aria-hidden="true">▣</span> 思い出マップ</button></div><div class="map-context"><p class="map-sub" id="mapSubtitle"></p><div class="map-legend2" id="mapPinLegend"><span>📍 場所</span><span>🍿 フード</span><span>✓ 達成</span><span>● 休止予定</span></div><span id="mapMemoryProgress" class="map-memory-progress" hidden></span></div><div id="magicAtlas" class="magic-atlas" aria-label="パークのエリア概略図"></div><div id="collageBar" class="collage-launch" hidden><button type="button" id="collageOpen">✦ 思い出マップを画像保存</button></div><section id="mapMemoryPanel" class="map-memory-panel" aria-label="エリアの思い出"></section><div id="mapResults" class="map-result" aria-live="polite"></div><p class="map-note" id="mapOfficialNote">エリアの位置関係をイメージしたオリジナル概略図です。正確な施設位置・徒歩経路ではありません。フードは2026年12月30日確認の掲載情報で、営業・販売状況は当日公式情報を確認してね。<br><a id="officialMap" target="_blank" rel="noopener noreferrer">公式パークマップ</a> ／ <a id="officialFood" target="_blank" rel="noopener noreferrer">公式フード一覧</a></p>';
 $("itemsList").closest("section").after(mapPanel);
 const sync=el("p","sync-state","");sync.id="syncState";$("roomMessage").after(sync);
 const retryRoom=el("button","map-clear","参加済みルームを再確認");retryRoom.type="button";retryRoom.hidden=true;retryRoom.style.display="none";$("roomMessage").after(retryRoom);
 function showRoomRetry(on){retryRoom.hidden=!on;retryRoom.style.display=on?"inline-block":"none";}
 retryRoom.onclick=()=>{if(user&&!room)restoreRoom(user.id,authEpoch);};
 const storageNote=el("p","map-note","このブラウザではログイン状態を保存できない可能性があります。通常のSafariまたはホーム画面に追加した同じアプリで開いてね。");storageNote.hidden=canPersist;storageNote.style.display=canPersist?"none":"block";$("authMessage").after(storageNote);
-function choosePark(p){park=p;focusId=null;focusArea=null;selection=null;document.querySelectorAll(".park-tab").forEach(x=>x.classList.toggle("active",x.dataset.park===p));refreshPreview();}
+function choosePark(p){park=p;focusId=null;focusArea=null;selection=null;browseMode="";document.querySelectorAll(".park-tab").forEach(x=>x.classList.toggle("active",x.dataset.park===p));refreshPreview();}
 function selectedMatch(){const type=$("itemType").value;const q=$("itemName").value;return selection&&selection.type===type&&selection.query===q?selection.value:match(q,type,park);}
 function refreshPreview(){
  const type=$("itemType").value,q=$("itemName").value.trim(),m=selectedMatch();
- preview.replaceChildren();choices.replaceChildren();choices.hidden=true;
- if(!q){preview.textContent=type===F?"食べたいメニューだけ入力。お店はあとで地図に表示するよ。":"施設名を入れるとパーク・エリアを自動で表示するよ。";return;}
- if(type===F){
-  const fs=m?[m]:foodMatches(q,park);
-  if(fs.length){
-   const here=fs.flatMap(f=>f.locations).filter(l=>l.park===park),other=fs.flatMap(f=>f.locations).filter(l=>l.park!==park);
-   preview.textContent=here.length?(park+"：販売候補 "+here.length+"か所を登録できます。"):(other.length?other[0].park+"に販売候補があります。追加するとそちらのパークへ切り替わります。":"販売場所は未登録です。");
-  }else preview.textContent="販売場所が見つからなくても、食べたいリストには登録できるよ。";
- }else if(m)preview.textContent="📍 "+m.park+" ／ "+m.area;
- else preview.textContent="場所未登録。候補があれば選んでね（そのまま追加もできます）。";
+ preview.replaceChildren();choices.replaceChildren();choices.hidden=true;catalogButtons(type);
+ if(!q){
+  preview.textContent=type===F?"食べたいものを入力、または上のカテゴリから選んでね。":type===R?"施設名を入力、または一覧で運営予定を確認してね。":"施設名を入れるとパーク・エリアを自動で表示するよ。";
+ }else if(type===F){
+  const fs=m?[m]:foodMatches(q,park),here=fs.flatMap(f=>f.locations).filter(l=>l.park===park),other=fs.flatMap(f=>f.locations).filter(l=>l.park!==park);
+  preview.textContent=here.length?(park+"：販売候補 "+storeSummary(here)):(other.length?other[0].park+"に販売候補があります。追加するとそちらへ切り替わります。":"販売場所が見つからなくても登録できるよ。");
+ }else if(m){
+  preview.textContent="📍 "+m.park+" ／ "+m.area;
+  if(type===R){const r=rideStatus({name:m.name,park:m.park});preview.append(statusPill(r.label,r.closed));}
+ }else preview.textContent="場所未登録。候補があれば選んでね（そのまま追加もできます）。";
  if(m)return;
- const hits=candidates(q,type,park).slice(0,6);
+ let hits=[];
+ if(type===F&&browseMode==="other")hits=foods.filter(x=>!x.name.startsWith("ポップコーン")&&!x.name.includes("チュロス")&&x.locations.some(l=>l.park===park));
+ else if(type===R&&browseMode==="rides")hits=facilities.filter(x=>x.type===R&&x.park===park);
+ else if(type===F&&["popcorn","churros"].includes(browseMode))hits=foodMatches(q,park).filter(x=>x.locations.some(l=>l.park===park));
+ else if(q)hits=candidates(q,type,park);
  if(!hits.length)return;
  choices.hidden=false;
- hits.forEach(x=>{const b=el("button",null,x.name);b.type="button";const sub=el("span",null,type===F?Array.from(new Set(x.locations.map(l=>l.park))).join("・"):x.park+" ／ "+x.area);b.append(sub);b.onclick=()=>{$("itemName").value=x.name;selection={type,query:x.name,value:x};refreshPreview();};choices.append(b);});
+ for(const x of hits){
+  const b=el("button",null,x.name);b.type="button";
+  const sub=el("span",null,type===F?Array.from(new Set(x.locations.map(l=>l.park))).map(p=>p+" "+storeSummary(x.locations.filter(l=>l.park===p))).join(" ／ "):x.park+" ／ "+x.area);
+  b.append(sub);
+  if(type===R){const r=rideStatus({name:x.name,park:x.park});b.append(statusPill(r.label,r.closed));}
+  b.onclick=()=>{$("itemName").value=x.name;browseMode="";selection={type,query:x.name,value:x};refreshPreview();};choices.append(b);
+ }
 }
 function mapPins(){
  const pool=items.filter(x=>effectivePark(x)===park);
@@ -206,7 +318,7 @@ function mapPins(){
 }
 function renderMap(){
  const atlas=$("magicAtlas"),result=$("mapResults");
- const memoryMode=mapMode==="memory";
+ const memoryMode=mapMode==="memory";renderVisitBar();
  const pins=memoryMode?[]:mapPins(),focused=!memoryMode&&focusId?items.find(x=>String(x.id)===String(focusId)):null;
  const parkMemories=memoryMode?mapMemories(park):[];
  mapPanel.dataset.mapMode=mapMode;atlas.dataset.mode=mapMode;
@@ -249,8 +361,9 @@ function renderMap(){
   }else{
    tile.append(el("span","area-icon",symbol),el("span","area-name",area));
    if(aPins.length){
-    const done=aPins.every(x=>x.done),foodPin=aPins.every(x=>x.type===F);
-    tile.append(el("span","magic-pin"+(foodPin?" food":"")+(done?" complete":""),(done?"✓":foodPin?"🍿":"📍")+" "+aPins.length));
+    const done=aPins.every(x=>x.done),foodPin=aPins.every(x=>x.type===F),closed=aPins.filter(x=>x.closed&&!x.done).length,active=aPins.length-closed;
+    if(active)tile.append(el("span","magic-pin"+(foodPin?" food":"")+(done?" complete":""),(done?"✓":foodPin?"🍿":"📍")+" "+active));
+    if(closed)tile.append(el("span","magic-pin closed","休止 "+closed));
    }
   }
   tile.onclick=()=>{
@@ -274,8 +387,9 @@ function renderMap(){
   result.append(note);
  }
  visible.forEach(pin=>{
-  const row=el("div","map-result-row");row.append(el("span","magic-pin"+(pin.type===F?" food":""),pin.done?"✓":icon(pin.type)));
+  const row=el("div","map-result-row");row.append(el("span","magic-pin"+(pin.type===F?" food":"")+(pin.closed&&!pin.done?" closed":""),pin.done?"✓":pin.closed?"休":icon(pin.type)));
   const detail=el("div");detail.append(el("strong",null,pin.label),el("small",null,pin.area+(pin.menu?" ／ "+pin.menu:"")));
+  if(pin.statusLabel)detail.append(statusPill(pin.statusLabel,pin.closed));
   const link=el("a",null,"公式情報を確認");link.href=pin.url;link.target="_blank";link.rel="noopener noreferrer";detail.append(link);row.append(detail);result.append(row);
  });
 }
@@ -285,18 +399,26 @@ function focusItem(item){
 }
 $("mapReset").onclick=()=>{focusId=null;focusArea=null;renderMap();};
 function render(){
- const all=items.filter(x=>effectivePark(x)===park),done=all.filter(x=>x.done).length,pct=all.length?Math.round(done/all.length*100):0;
- msg("progressPercent",pct+"%");$("progressBar").style.width=pct+"%";msg("progressText",done+" 件クリア / 全 "+all.length+" 件");
- const count=t=>{const a=all.filter(x=>x.type===t);return a.filter(x=>x.done).length+"/"+a.length;};
+ const all=items.filter(x=>effectivePark(x)===park),eligible=all.filter(x=>x.done||x.type!==R||!rideStatus(x).closed),done=all.filter(x=>x.done).length,pct=eligible.length?Math.round(done/eligible.length*100):0;
+ msg("progressPercent",pct+"%");$("progressBar").style.width=pct+"%";msg("progressText",done+" 件クリア / 全 "+eligible.length+" 件"+(all.length>eligible.length?"（休止 "+(all.length-eligible.length)+"件除外）":""));
+ const count=t=>{const a=eligible.filter(x=>x.type===t);return a.filter(x=>x.done).length+"/"+a.length;};
  msg("foodCount",count(F));msg("rideCount",count(R));msg("spotCount",count(H));
  const shown=all.filter(x=>(filter==="すべて"||x.type===filter)&&(!priorityOnly||x.priority));
  const list=$("itemsList");list.replaceChildren();
  if(!shown.length)list.append(el("div","empty","✨ まだ項目がありません。行きたい場所や食べたいものを追加してね。"));
  shown.forEach(x=>{
-  const locs=itemLocations(x),card=el("div","item"+(x.done?" done":"")),check=el("input");check.type="checkbox";check.checked=!!x.done;check.setAttribute("aria-label",x.name+"を達成");check.onchange=()=>toggleItem(x,check.checked);
+  const locs=itemLocations(x),card=el("div","item"+(x.done?" done":"")),check=el("input");check.type="checkbox";check.checked=!!x.done;check.setAttribute("aria-label",x.name+"を達成");const status=x.type===R?rideStatus(x):null;check.disabled=!!(status?.closed&&!x.done);check.onchange=()=>toggleItem(x,check.checked);
   const info=el("div");info.append(el("div","item-title",x.name),el("span","tag",x.type));if(x.priority)info.append(el("span","tag gold","⭐ 絶対行きたい"));
-  const caption=x.type===F?(locs.length?"🍿 販売候補 "+locs.length+"か所":"販売場所未登録"):(locs.length?"📍 "+locs[0].area:"📍 "+(x.place||"場所未登録"));
+  const caption=x.type===F?(locs.length?"🍿 販売候補 "+storeSummary(locs):"販売場所未登録"):(locs.length?"📍 "+locs[0].area:"📍 "+(x.place||"場所未登録"));
   info.append(el("div","item-meta",caption));
+  if(status){
+   info.append(statusPill(status.label,status.closed));
+   if(visitDay===japanNow().date){
+    const selector=el("select","ride-status-control");selector.setAttribute("aria-label",x.name+" の当日運営状況");
+    for(const [value,label] of [["","当日確認（公式アプリ）"],["open","運営中（確認済）"],["closed","休止中（確認済）"]]){const opt=el("option","",label);opt.value=value;selector.append(opt);}
+    selector.title="当日確認の状態はこの端末に保存されます";selector.value=manualRideState(x);selector.onchange=()=>{saveRideState(x,selector.value);render();};info.append(selector);
+   }
+  }
   if(x.done)info.append(el("div","item-meta","✓ 達成！"));
   const jump=el("button","map-jump",x.type===F?"販売場所を地図で見る":"地図で見る");jump.type="button";jump.onclick=()=>focusItem(x);info.append(jump);
   if(x.done)info.append(button("📷 思い出に残す",()=>openMemory(null,x),"map-jump"));
@@ -317,7 +439,7 @@ function japanNow(date=new Date()){
 }
 const prettyDate=date=>{const [y,m,d]=date.split("-");return Number(m)+"/"+Number(d)+(y!=="2027"?" ("+y+")":"");};
 const timeText=t=>String(t||"").slice(0,5);
-const day0=japanNow().date;
+const day0=japanNow().date;if(isTripDay(day0))visitDay=day0;
 let adventureRows=[],adventureAvailable=false,adventureError="",adventureBusy=false,adventureSeq=0,adventureScope=0,planEdit=null,memoryEdit=null,albumLimit=8;
 let adventureDay=TRIP_DAYS.includes(day0)?day0:TRIP_DAYS[0],albumDay="",nextPark=null,nextArea="",birthdayPreview=false,birthdayDismissed=false;
 let mapMode="plan",mapMemoryLimit=6,memoryReturn=null,coverBusy=false;
@@ -627,8 +749,8 @@ function nextAppointment(rows,day,p,now=Date.now()){
 }
 function makeNextGroups(source,p,area){
  const groups=new Map();
- source.filter(x=>!x.done&&effectivePark(x)===p).sort((a,b)=>Number(!!b.priority)-Number(!!a.priority)).forEach(x=>{
-  const a=[...new Set(itemLocations(x).map(l=>l.area))];if(!a.length)a.push("場所未登録");
+ source.filter(x=>!x.done&&effectivePark(x)===p&&(x.type!==R||!rideStatus(x).closed)).sort((a,b)=>Number(!!b.priority)-Number(!!a.priority)).forEach(x=>{
+  const locs=itemLocations(x),a=[...new Set(locs.filter(l=>!l.closed).map(l=>l.area))];if(locs.length&&!a.length)return;if(!a.length)a.push("場所未登録");
   for(const k of a){if(area&&k!==area)continue;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
  });
  return groups;
@@ -642,7 +764,7 @@ function renderNext(){
   const first=el("option","","すべてのエリア");first.value="";selector.append(first);
   for(const [name] of areaDefs[park]){const opt=el("option","",name);opt.value=name;selector.append(opt);}selector.value="";
  }
- const arrival=nextAppointment(adventureRows,adventureDay,park);
+ const arrival=nextAppointment(adventureRows,visitDay,park);
  if(arrival){
   const box=el("div","upcoming");const remaining=Math.ceil((hasMatchTime(arrival.entry_date,arrival.start_time)-Date.now())/60000);
   box.append(el("strong","",remaining<=0?"予約・パスの時間帯です":remaining<=60?"まもなく予約の時間！":"次の時間指定の予定"),el("div","",prettyDate(arrival.entry_date)+" "+timeText(arrival.start_time)+" · "+arrival.title));
@@ -655,7 +777,7 @@ function renderNext(){
   const group=el("div","next-group");group.append(el("div","next-group-title",area+" · "+rows.length+"件"));
   rows.forEach(x=>{
    const row=el("div","next-item"),label=el("div");label.append(el("strong","",(x.priority?"⭐ ":"")+icon(x.type)+" "+x.name));
-   const locs=itemLocations(x).filter(l=>l.area===area);if(x.type===F&&locs.length)label.append(el("small","adventure-meta",locs.map(l=>l.store||l.label).join(" ／ ")));
+   const locs=itemLocations(x).filter(l=>l.area===area&&!l.closed);if(x.type===F&&locs.length)label.append(el("small","adventure-meta",locs.map(l=>l.store||l.label).join(" ／ ")));
    const action=button("地図",()=>focusItem(x),"map-jump");row.append(label,action);group.append(row);
   });box.append(group);
  }
@@ -1082,7 +1204,7 @@ function designToast(message){
  designToastTimer=setTimeout(()=>{toast.hidden=true;},5500);
 }
 function showDesignView(view,scroll=true){
- if(!navButtons.has(view))return;designView=view;planner.dataset.view=view;
+ if(!navButtons.has(view))return;designView=view;planner.dataset.view=view;renderVisitBar();
  for(const [key,b] of navButtons){if(key===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
  if(hero)hero.classList.toggle("magic-compact",view!=="home"&&!!room);
  if(scroll&&typeof window.scrollTo==="function")window.scrollTo({top:0,behavior:"auto"});
@@ -1223,7 +1345,7 @@ document.querySelectorAll(".park-tab").forEach(b=>b.onclick=()=>{choosePark(b.da
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));render();});
 $("priorityOnly").onchange=e=>{priorityOnly=e.target.checked;render();};
 $("showAddBtn").onclick=()=>{show("addForm",$("addForm").hidden);refreshPreview();if(!$("addForm").hidden)$("itemName").focus();};
-$("itemType").onchange=()=>{selection=null;refreshPreview();};$("itemName").oninput=()=>{selection=null;refreshPreview();};
+$("itemType").onchange=()=>{selection=null;browseMode="";refreshPreview();};$("itemName").oninput=()=>{selection=null;browseMode="";refreshPreview();};
 $("addForm").onsubmit=async e=>{
  e.preventDefault();if(!room)return;
  const type=$("itemType").value,name=$("itemName").value.trim(),m=selectedMatch();if(!name)return;
@@ -1240,9 +1362,19 @@ $("addForm").onsubmit=async e=>{
  await loadItems();
  }catch(e){msg("addStatus",e.message);}finally{submit.disabled=false;}
 };
-async function toggleItem(item,done){try{const{error}=await sb.from("disney_items").update({done}).eq("room_id",room.id).eq("id",item.id);if(error)throw error;await loadItems();}catch(e){setStatus(e);render();}}
+async function toggleItem(item,done){
+ if(done&&item.type===R){
+  const status=rideStatus(item);
+  if(status.closed){designToast("この日は休止予定・休止中のため達成できないよ。");render();return;}
+  if(!status.confirmed){
+   if(!confirm("公式アプリ等で運営中と確認し、実際に体験した？")){render();return;}
+   saveRideState(item,"open");
+  }
+ }
+ try{const{error}=await sb.from("disney_items").update({done}).eq("room_id",room.id).eq("id",item.id);if(error)throw error;await loadItems();}catch(e){setStatus(e);render();}}
 async function deleteItem(item){if(!confirm("この項目を削除しますか？"))return;try{const{error}=await sb.from("disney_items").delete().eq("room_id",room.id).eq("id",item.id);if(error)throw error;await loadItems();}catch(e){setStatus(e);}}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(room){loadItems();loadAdventure();}else if(user&&!roomLookup)restoreRoom(user.id,authEpoch);}});
+let lastSeenVisitDate=day0;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){const today=japanNow().date;if(today!==lastSeenVisitDate&&isTripDay(today)){visitDay=today;refreshPreview();if(room)render();}lastSeenVisitDate=today;if(room){loadItems();loadAdventure();}else if(user&&!roomLookup)restoreRoom(user.id,authEpoch);}});
 window.addEventListener("online",()=>{if(room){loadItems();loadAdventure();}else if(user&&!roomLookup)restoreRoom(user.id,authEpoch);});
 refreshPreview();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").then(r=>r.update()).catch(()=>{});
